@@ -62,6 +62,7 @@ const MODULOS = [
   { id: "inicio", sec: "PRINCIPAL", t: "Inicio", e: "🏠", c: "real", sub: "Resumen del negocio en tiempo real" },
   { id: "ventas", sec: "PRINCIPAL", t: "Historial de ventas", e: "🧾", c: "vio", sub: "Ventas registradas por periodo" },
   { id: "precios", sec: "PRINCIPAL", t: "Consultar precios", e: "🏷️", c: "rojo", sub: "Precios y existencias al momento" },
+  { id: "reportes", sec: "ADMINISTRACIÓN", t: "Centro de reportes", e: "🗂️", c: "real", admin: true, sub: "Elija el reporte, el periodo y el formato" },
   { id: "inventario", sec: "ADMINISTRACIÓN", t: "Inventario", e: "📦", c: "teal", admin: true, sub: "Existencias, mínimos y valor al costo" },
   { id: "entradas", sec: "ADMINISTRACIÓN", t: "Entradas", e: "⬇️", c: "verde", admin: true, sub: "Mercadería que entró, con costo y proveedor" },
   { id: "salidas", sec: "ADMINISTRACIÓN", t: "Salidas", e: "⬆️", c: "rojo", admin: true, sub: "Productos que salieron por ventas" },
@@ -155,6 +156,7 @@ function mostrar(id, refresco = false) {
   actual = m.id;
   document.querySelectorAll(".item-menu[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === m.id));
   $("#titulo").textContent = m.t; $("#subtitulo").textContent = m.sub;
+  document.querySelector(".vivo").style.visibility = ["inicio", "precios", "inventario"].includes(m.id) ? "visible" : "hidden";
   $("#tituloIco").textContent = m.e; $("#tituloIco").style.setProperty("--c", `var(--${m.c})`);
   const v = $("#vista");
   if (!refresco) { v.style.animation = "none"; v.offsetHeight; v.style.animation = ""; window.scrollTo({ top: 0, behavior: "smooth" }); }
@@ -198,15 +200,8 @@ const qVentas = (desde, hasta) => query(collection(db, "ventas"), where("fecha",
 const ventaDe = d => { const x = d.data(); return { id: d.id, ...x, fecha: x.fecha?.toDate?.() || null, items: x.items || [], total: Number(x.total) || 0, costoTotal: Number(x.costoTotal) || 0 }; };
 async function cargarVentas(p) { const s = await getDocs(qVentas(p.desde, p.hasta)); return s.docs.map(ventaDe).filter(v => !v.anulada).sort((a, b) => b.fecha - a.fecha); }
 
-function exportar(nombre, columnas, filas, total) {
-  const aoa = [[`LIAM · ${nombre}`], [periodoActual && nombre !== "Inventario" && nombre !== "Proveedores" && nombre !== "Usuarios" ? periodoActual.nombre : fHora(new Date())], [], columnas, ...filas];
-  if (total) aoa.push(total);
-  const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = columnas.map(c => ({ wch: Math.max(12, c.length + 4) }));
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, nombre.slice(0, 31));
-  XLSX.writeFile(wb, `${nombre.replace(/\s+/g, "_")}_LIAM_${fCorta(new Date()).replace(/\//g, "-")}.xlsx`);
-  aviso("Excel descargado");
-}
-const botonesExportar = () => `<div class="acciones"><button class="btn2" id="xls">📗 Excel</button><button class="btn2" onclick="window.print()">📄 PDF / Imprimir</button></div>`;
+const botonesExportar = tipo => `<div class="acciones"><button class="btn2" data-desc="xlsx" data-tipo="${tipo}">📗 Excel</button><button class="btn2" data-desc="pdf" data-tipo="${tipo}">📄 PDF</button></div>`;
+document.addEventListener("click", e => { const b = e.target.closest("[data-desc]"); if (b) descargar(b.dataset.tipo, b.dataset.desc, periodoActual); });
 
 function tabla(cols, filas, total) {
   return `<div class="tabla-caja entra" style="--i:2"><table><thead><tr>${cols.map(c => `<th class="${c.n ? "n" : ""}">${c.t}</th>`).join("")}</tr></thead>
@@ -293,15 +288,13 @@ const VISTAS = {
       const total = validas.reduce((a, x) => a + x.total, 0);
       $("#cuerpo").innerHTML = `<div class="hero entra"><div style="position:relative;z-index:1"><small>${esc(periodoActual.nombre)}</small><div class="num" data-contar="${total}" data-fmt="q">${q(0)}</div><small>Total vendido</small></div>
         <div class="lado"><div><small>Ventas</small><b>${validas.length}</b></div><div><small>Promedio</small><b>${q(validas.length ? total / validas.length : 0)}</b></div>${esAdmin() ? `<div><small>Ganancia</small><b>${q(validas.reduce((a, x) => a + x.total - x.costoTotal, 0))}</b></div>` : ""}</div></div>
-        <div class="tit"><h3>${todas.length} venta${todas.length === 1 ? "" : "s"}</h3>${botonesExportar()}</div>
+        <div class="tit"><h3>${todas.length} venta${todas.length === 1 ? "" : "s"}</h3>${botonesExportar("ventas")}</div>
         <div class="filas">${todas.length ? todas.map((x, i) => { const [e, c] = x.anulada ? ["⛔", "var(--rojo)"] : (PAGO[x.formaPago] || ["🧾", "var(--real)"]);
           return `<div class="fila toca entra" style="--i:${Math.min(i, 14)}" data-id="${x.id}"><span class="ico grande" style="--c:${c}">${e}</span>
           <div class="tx"><b>Venta · ${x.items.length} producto${x.items.length === 1 ? "" : "s"}</b><small>${fHora(x.fecha)} · ${esc(x.usuarioNombre)}</small></div>
           <div class="der"><b style="${x.anulada ? "color:var(--suave);text-decoration:line-through" : ""}">${q(x.total)}</b><span class="pill" style="--c:${c}">${x.anulada ? "Anulada" : esc(x.formaPago || "—")}</span></div></div>`; }).join("") : vacio("🧾", "No hay ventas en este periodo")}</div>`;
       contar(v);
       v.querySelectorAll(".fila[data-id]").forEach(f => f.onclick = () => detalleVenta(todas.find(x => x.id === f.dataset.id)));
-      $("#xls").onclick = () => exportar("Ventas", ["Fecha", "Vendedor", "Forma de pago", "Productos", "Total", "Estado"],
-        todas.map(x => [fHora(x.fecha), x.usuarioNombre, x.formaPago, x.items.map(i => `${cant(i.cantidad)} x ${i.nombre}`).join(", "), x.total, x.anulada ? "Anulada" : "Válida"]), ["TOTAL", "", "", "", total, ""]);
     };
     cargar();
   },
@@ -332,14 +325,12 @@ const VISTAS = {
     const bajos = lista.filter(p => (Number(p.existencia) || 0) <= (Number(p.minimo) || 0));
     v.innerHTML = `<div class="grid g4">${kpi(0, "📦", "teal", "Productos", { n: lista.length, f: "n" })}${kpi(1, "🔢", "real", "Unidades en existencia", { n: unidades, f: "n" })}
       ${kpi(2, "💵", "real", "Valor al costo", { n: vCosto, f: "q" })}${kpi(3, "🏷️", "verde", "Valor a precio de venta", { n: vPrecio, f: "q" })}</div>
-      <div class="tit" style="margin-top:22px"><h3>${bajos.length ? `⚠️ ${bajos.length} bajo el mínimo` : "✅ Todo sobre el mínimo"}</h3>${botonesExportar()}</div>
+      <div class="tit" style="margin-top:22px"><h3>${bajos.length ? `⚠️ ${bajos.length} bajo el mínimo` : "✅ Todo sobre el mínimo"}</h3>${botonesExportar("inventario")}</div>
       ${lista.length ? tabla([{ t: "Código" }, { t: "Producto" }, { t: "Categoría" }, { t: "Existencia", n: 1 }, { t: "Mínimo", n: 1 }, { t: "Costo", n: 1 }, { t: "Precio", n: 1 }, { t: "Valor al costo", n: 1 }],
         lista.map(p => { const b = (Number(p.existencia) || 0) <= (Number(p.minimo) || 0);
           return [esc(p.codigo), `<b>${esc(p.nombre)}</b>`, esc(p.categoria), `<span class="pill" style="--c:${(Number(p.existencia) || 0) <= 0 ? "var(--rojo)" : b ? "var(--oro)" : "var(--verde)"}">${cant(p.existencia)}</span>`, cant(p.minimo), q(p.costo), q(p.precio), q(N(p) * (Number(p.costo) || 0))]; }),
         ["TOTAL", "", "", cant(unidades), "", "", "", q(vCosto)]) : vacio("📦", "Todavía no hay productos")}`;
     contar(v);
-    $("#xls").onclick = () => exportar("Inventario", ["Código", "Producto", "Categoría", "Existencia", "Mínimo", "Costo", "Precio", "Valor al costo"],
-      lista.map(p => [p.codigo, p.nombre, p.categoria, Number(p.existencia) || 0, Number(p.minimo) || 0, Number(p.costo) || 0, Number(p.precio) || 0, N(p) * (Number(p.costo) || 0)]), ["TOTAL", "", "", unidades, "", "", "", vCosto]);
   },
 
   entradas(v) {
@@ -353,13 +344,11 @@ const VISTAS = {
       const provs = new Set(lista.map(m => m.proveedor).filter(Boolean)).size;
       $("#cuerpo").innerHTML = `<div class="grid g4">${kpi(0, "⬇️", "verde", "Entradas registradas", { n: lista.length, f: "n" })}${kpi(1, "🔢", "real", "Unidades que entraron", { n: uni, f: "n" })}
         ${kpi(2, "💵", "real", "Total invertido", { n: tot, f: "q" })}${kpi(3, "🏪", "teal", "Proveedores", { n: provs, f: "n" })}</div>
-        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar()}</div>
+        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar("entradas")}</div>
         ${lista.length ? tabla([{ t: "Fecha" }, { t: "Producto" }, { t: "Cantidad", n: 1 }, { t: "Costo u.", n: 1 }, { t: "Total", n: 1 }, { t: "Proveedor" }, { t: "Registró" }],
           lista.map(m => [fHora(m.fecha), `<b>${esc(m.nombre)}</b>${m.nuevo ? ' <span class="pill" style="--c:var(--oro)">nuevo</span>' : ""}`, cant(m.cantidad), q(m.costo), q((Number(m.cantidad) || 0) * (Number(m.costo) || 0)), esc(m.proveedor), esc(m.usuario)]),
           ["TOTAL", "", cant(uni), "", q(tot), "", ""]) : vacio("⬇️", "No hubo entradas en este periodo")}`;
       contar(v);
-      $("#xls").onclick = () => exportar("Entradas", ["Fecha", "Producto", "Cantidad", "Costo u.", "Total", "Proveedor", "Registró"],
-        lista.map(m => [fHora(m.fecha), m.nombre, Number(m.cantidad) || 0, Number(m.costo) || 0, (Number(m.cantidad) || 0) * (Number(m.costo) || 0), m.proveedor, m.usuario]), ["TOTAL", "", uni, "", tot, "", ""]);
     };
     cargar();
   },
@@ -428,40 +417,256 @@ function reporteVentas(v, tipo) {
     let ventas;
     try { ventas = await cargarVentas(periodoActual); } catch { return ($("#cuerpo").innerHTML = vacio("⚠️", "No se pudieron cargar las ventas")); }
     const items = ventas.flatMap(x => x.items.map(i => ({ ...i, cantidad: Number(i.cantidad) || 0, precio: Number(i.precio) || 0, costo: Number(i.costo) || 0, fecha: x.fecha, vendedor: x.usuarioNombre })));
-    let html = "", xls;
+    let html = "";
     if (tipo === "salidas") {
       const uni = items.reduce((a, i) => a + i.cantidad, 0), tot = items.reduce((a, i) => a + i.cantidad * i.precio, 0);
       html = `<div class="grid g4">${kpi(0, "⬆️", "rojo", "Unidades que salieron", { n: uni, f: "n" })}${kpi(1, "🏷️", "oro", "Productos distintos", { n: new Set(items.map(i => i.nombre)).size, f: "n" })}
         ${kpi(2, "💵", "real", "Total vendido", { n: tot, f: "q" })}${kpi(3, "🧾", "vio", "Ventas", { n: ventas.length, f: "n" })}</div>
-        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar()}</div>
+        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar("salidas")}</div>
         ${items.length ? tabla([{ t: "Fecha" }, { t: "Producto" }, { t: "Cantidad", n: 1 }, { t: "Precio", n: 1 }, { t: "Subtotal", n: 1 }, { t: "Vendió" }],
           items.map(i => [fHora(i.fecha), `<b>${esc(i.nombre)}</b>`, cant(i.cantidad), q(i.precio), q(i.cantidad * i.precio), esc(i.vendedor)]), ["TOTAL", "", cant(uni), "", q(tot), ""]) : vacio("⬆️", "No hubo salidas en este periodo")}`;
-      xls = () => exportar("Salidas", ["Fecha", "Producto", "Cantidad", "Precio", "Subtotal", "Vendió"], items.map(i => [fHora(i.fecha), i.nombre, i.cantidad, i.precio, i.cantidad * i.precio, i.vendedor]), ["TOTAL", "", uni, "", tot, ""]);
     } else if (tipo === "ganancia") {
       const g = {}; items.forEach(i => { const x = g[i.nombre] ||= { n: i.nombre, c: 0, v: 0, k: 0 }; x.c += i.cantidad; x.v += i.cantidad * i.precio; x.k += i.cantidad * i.costo; });
       const filas = Object.values(g).sort((a, b) => (b.v - b.k) - (a.v - a.k));
       const V = filas.reduce((a, f) => a + f.v, 0), K = filas.reduce((a, f) => a + f.k, 0), max = Math.max(1, ...filas.map(f => f.v - f.k));
       html = `<div class="grid g4">${kpi(0, "💵", "real", "Total vendido", { n: V, f: "q" })}${kpi(1, "🧮", "oro", "Costo de lo vendido", { n: K, f: "q" })}
         ${kpi(2, "💰", "verde", "Ganancia", { n: V - K, f: "q" })}${kpi(3, "📈", "verde", "Ganancia sobre el costo", { n: margenDe(K, V), f: "p" })}</div>
-        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar()}</div>
+        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar("ganancia")}</div>
         ${filas.length ? tabla([{ t: "Producto" }, { t: "Cantidad", n: 1 }, { t: "Vendido", n: 1 }, { t: "Costo", n: 1 }, { t: "Ganancia", n: 1 }, { t: "% s/costo", n: 1 }, { t: "" }],
           filas.map(f => [`<b>${esc(f.n)}</b>`, cant(f.c), q(f.v), q(f.k), `<b style="color:var(--verde)">${q(f.v - f.k)}</b>`, pct(margenDe(f.k, f.v)), `<div class="barra-prog" style="width:120px;margin:0"><span data-w="${Math.max(0, (f.v - f.k) / max * 100)}"></span></div>`]),
           ["TOTAL", "", q(V), q(K), q(V - K), pct(margenDe(K, V)), ""]) : vacio("💰", "No hubo ventas en este periodo")}`;
-      xls = () => exportar("Ganancia por producto", ["Producto", "Cantidad", "Vendido", "Costo", "Ganancia", "% s/costo"], filas.map(f => [f.n, f.c, f.v, f.k, f.v - f.k, Math.round(margenDe(f.k, f.v) * 10) / 10]), ["TOTAL", "", V, K, V - K, Math.round(margenDe(K, V) * 10) / 10]);
     } else {
       const g = {}; ventas.forEach(x => { const k = x.usuarioNombre || "Sin nombre"; const y = g[k] ||= { n: k, c: 0, t: 0, ga: 0 }; y.c++; y.t += x.total; y.ga += x.total - x.costoTotal; });
       const filas = Object.values(g).sort((a, b) => b.t - a.t), T = filas.reduce((a, f) => a + f.t, 0);
       html = `<div class="grid g4">${kpi(0, "👥", "vio", "Vendedores", { n: filas.length, f: "n" })}${kpi(1, "🧾", "real", "Ventas", { n: ventas.length, f: "n" })}
         ${kpi(2, "💵", "verde", "Total vendido", { n: T, f: "q" })}<div class="tarjeta mueve entra kpi" style="--i:3"><span class="ico grande" style="--c:var(--oro)">🏆</span><div><small>Quien más vendió</small><div class="num" style="font-size:20px">${esc(filas[0]?.n || "—")}</div></div></div></div>
-        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar()}</div>
+        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar("vendedores")}</div>
         <div class="grid g2">${filas.map((f, i) => `<div class="tarjeta mueve entra" style="--i:${i + 4}"><div style="display:flex;gap:12px;align-items:center"><span class="ini" style="background:${colorDe(f.n)}">${esc(f.n.charAt(0).toUpperCase())}</span>
           <div style="flex:1"><b>${esc(f.n)}</b><br><small style="color:var(--suave)">${f.c} venta${f.c === 1 ? "" : "s"} · promedio ${q(f.t / f.c)}</small></div><div style="text-align:right"><b class="num" style="color:var(--real)">${q(f.t)}</b>${esAdmin() ? `<br><small style="color:var(--verde);font-weight:700">ganancia ${q(f.ga)}</small>` : ""}</div></div>
           <div class="barra-prog" style="margin-top:12px"><span data-w="${T ? f.t / T * 100 : 0}"></span></div><small style="color:var(--suave)">${pct(T ? f.t / T * 100 : 0)} del total</small></div>`).join("") || vacio("👤", "No hubo ventas en este periodo")}</div>`;
-      xls = () => exportar("Ventas por vendedor", ["Vendedor", "Ventas", "Total", "Ganancia", "Promedio"], filas.map(f => [f.n, f.c, f.t, f.ga, f.t / f.c]), ["TOTAL", ventas.length, T, filas.reduce((a, f) => a + f.ga, 0), ventas.length ? T / ventas.length : 0]);
     }
     $("#cuerpo").innerHTML = html;
     contar(v);
-    $("#xls").onclick = xls;
   };
   cargar();
+}
+
+// ================= Reportes: datos, PDF con encabezado y Excel =================
+const TIPOS = {
+  ventas: { t: "Reporte de ventas", e: "📈", c: "real", d: "Totales, ganancia y forma de pago", ver: "ventas" },
+  inventario: { t: "Inventario actual", e: "📦", c: "oro", d: "Existencias, valor al costo y bajo mínimo", ver: "inventario", sinPeriodo: true },
+  entradas: { t: "Reporte de entradas", e: "⬇️", c: "verde", d: "Mercadería que entró, costo y proveedor", ver: "entradas" },
+  salidas: { t: "Reporte de salidas", e: "⬆️", c: "rojo", d: "Productos que salieron por ventas", ver: "salidas" },
+  ganancia: { t: "Ganancia por producto", e: "💰", c: "real", d: "Cuánto deja cada producto", ver: "ganancia" },
+  vendedores: { t: "Ventas por vendedor", e: "👤", c: "oro", d: "Quién vendió y cuánto", ver: "vendedores" },
+};
+
+async function informe(tipo, p) {
+  const T = TIPOS[tipo], R = (e, v) => ({ e, v });
+  if (tipo === "inventario") {
+    const N = x => Math.max(0, Number(x.existencia) || 0);
+    const l = [...productos].sort((a, b) => (a.categoria || "").localeCompare(b.categoria || "") || (a.nombre || "").localeCompare(b.nombre || ""));
+    const u = l.reduce((a, x) => a + N(x), 0), vc = l.reduce((a, x) => a + N(x) * (Number(x.costo) || 0), 0), vp = l.reduce((a, x) => a + N(x) * (Number(x.precio) || 0), 0);
+    return { tipo, titulo: T.t, periodo: null, resumen: [R("Productos", cant(l.length)), R("Unidades", cant(u)), R("Valor al costo", q(vc)), R("Valor a precio de venta", q(vp)), R("Bajo el mínimo", cant(l.filter(x => (Number(x.existencia) || 0) <= (Number(x.minimo) || 0)).length))],
+      cols: [["Código"], ["Producto"], ["Categoría"], ["Existencia", "n"], ["Mínimo", "n"], ["Costo", "q"], ["Precio", "q"], ["Valor al costo", "q"]],
+      filas: l.map(x => [x.codigo || "", x.nombre || "", x.categoria || "", Number(x.existencia) || 0, Number(x.minimo) || 0, Number(x.costo) || 0, Number(x.precio) || 0, N(x) * (Number(x.costo) || 0)]),
+      total: ["TOTAL", "", "", u, "", "", "", vc] };
+  }
+  if (tipo === "entradas") {
+    const s = await getDocs(query(collection(db, "movimientos"), where("fecha", ">=", Timestamp.fromDate(p.desde)), where("fecha", "<", Timestamp.fromDate(p.hasta))));
+    const l = s.docs.map(d => ({ ...d.data(), fecha: d.data().fecha?.toDate?.() })).filter(m => m.tipo === "entrada").sort((a, b) => a.fecha - b.fecha);
+    const u = l.reduce((a, m) => a + (Number(m.cantidad) || 0), 0), t = l.reduce((a, m) => a + (Number(m.cantidad) || 0) * (Number(m.costo) || 0), 0);
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Entradas", cant(l.length)), R("Unidades", cant(u)), R("Total invertido", q(t)), R("Proveedores", cant(new Set(l.map(m => m.proveedor).filter(Boolean)).size))],
+      cols: [["Fecha"], ["Producto"], ["Cantidad", "n"], ["Costo u.", "q"], ["Total", "q"], ["Proveedor"], ["Registró"]],
+      filas: l.map(m => [fHora(m.fecha), m.nombre || "", Number(m.cantidad) || 0, Number(m.costo) || 0, (Number(m.cantidad) || 0) * (Number(m.costo) || 0), m.proveedor || "", m.usuario || ""]),
+      total: ["TOTAL", "", u, "", t, "", ""] };
+  }
+  const todas = (await getDocs(qVentas(p.desde, p.hasta))).docs.map(ventaDe).sort((a, b) => a.fecha - b.fecha);
+  const ventas = todas.filter(x => !x.anulada);
+  const total = ventas.reduce((a, x) => a + x.total, 0), gan = ventas.reduce((a, x) => a + x.total - x.costoTotal, 0);
+  const items = ventas.flatMap(x => x.items.map(i => ({ n: i.nombre || "", c: Number(i.cantidad) || 0, pr: Number(i.precio) || 0, k: Number(i.costo) || 0, f: x.fecha, v: x.usuarioNombre || "" })));
+  if (tipo === "ventas") {
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Total vendido", q(total)), R("Ventas", cant(ventas.length)), R("Promedio por venta", q(ventas.length ? total / ventas.length : 0)), ...(esAdmin() ? [R("Ganancia", q(gan))] : []), R("Anuladas", cant(todas.length - ventas.length))],
+      cols: [["Fecha"], ["Vendedor"], ["Forma de pago"], ["Productos"], ["Total", "q"], ["Estado"]],
+      filas: todas.map(x => [fHora(x.fecha), x.usuarioNombre || "", x.formaPago || "", x.items.map(i => `${cant(i.cantidad)} x ${i.nombre}`).join(", "), x.total, x.anulada ? "Anulada" : "Válida"]),
+      total: ["TOTAL", "", "", "", total, ""] };
+  }
+  if (tipo === "salidas") {
+    const u = items.reduce((a, i) => a + i.c, 0);
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Unidades que salieron", cant(u)), R("Productos distintos", cant(new Set(items.map(i => i.n)).size)), R("Total vendido", q(total)), R("Ventas", cant(ventas.length))],
+      cols: [["Fecha"], ["Producto"], ["Cantidad", "n"], ["Precio", "q"], ["Subtotal", "q"], ["Vendió"]],
+      filas: items.map(i => [fHora(i.f), i.n, i.c, i.pr, i.c * i.pr, i.v]), total: ["TOTAL", "", u, "", items.reduce((a, i) => a + i.c * i.pr, 0), ""] };
+  }
+  if (tipo === "ganancia") {
+    const g = {}; items.forEach(i => { const x = g[i.n] ||= { n: i.n, c: 0, v: 0, k: 0 }; x.c += i.c; x.v += i.c * i.pr; x.k += i.c * i.k; });
+    const f = Object.values(g).sort((a, b) => (b.v - b.k) - (a.v - a.k)), V = f.reduce((a, x) => a + x.v, 0), K = f.reduce((a, x) => a + x.k, 0);
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Total vendido", q(V)), R("Costo de lo vendido", q(K)), R("Ganancia", q(V - K)), R("Ganancia sobre el costo", pct(margenDe(K, V)))],
+      cols: [["Producto"], ["Cantidad", "n"], ["Vendido", "q"], ["Costo", "q"], ["Ganancia", "q"], ["% s/costo", "p"]],
+      filas: f.map(x => [x.n, x.c, x.v, x.k, x.v - x.k, margenDe(x.k, x.v)]), total: ["TOTAL", f.reduce((a, x) => a + x.c, 0), V, K, V - K, margenDe(K, V)] };
+  }
+  const g = {}; ventas.forEach(x => { const k = x.usuarioNombre || "Sin nombre"; const y = g[k] ||= { n: k, c: 0, t: 0, ga: 0 }; y.c++; y.t += x.total; y.ga += x.total - x.costoTotal; });
+  const f = Object.values(g).sort((a, b) => b.t - a.t);
+  return { tipo, titulo: T.t, periodo: p, resumen: [R("Vendedores", cant(f.length)), R("Ventas", cant(ventas.length)), R("Total vendido", q(total)), R("Quien más vendió", f[0]?.n || "—")],
+    cols: [["Vendedor"], ["Ventas", "n"], ["Total", "q"], ["Ganancia", "q"], ["Promedio", "q"]],
+    filas: f.map(x => [x.n, x.c, x.t, x.ga, x.t / x.c]), total: ["TOTAL", ventas.length, total, gan, ventas.length ? total / ventas.length : 0] };
+}
+
+const celda = (v, f) => typeof v !== "number" ? String(v ?? "") : f === "q" ? q(v) : f === "p" ? pct(v) : cant(v);
+const textoFiltros = inf => [
+  inf.periodo ? `Periodo: ${inf.periodo.nombre} (${fCorta(inf.periodo.desde)} al ${fCorta(new Date(inf.periodo.hasta - 1))})` : `Existencias al ${fHora(new Date())}`,
+  `Generado: ${fHora(new Date())}`, `Por: ${yo?.nombre || ""}`];
+const nombreArchivo = (inf, ext) => `${inf.titulo.replace(/\s+/g, "_")}_LIAM_${inf.periodo ? fCorta(inf.periodo.desde).replace(/\//g, "-") + "_al_" + fCorta(new Date(inf.periodo.hasta - 1)).replace(/\//g, "-") : fCorta(new Date()).replace(/\//g, "-")}.${ext}`;
+
+async function descargar(tipo, fmt, p) {
+  if (!TIPOS[tipo]) return;
+  aviso(fmt === "pdf" ? "Generando PDF…" : "Generando Excel…");
+  try {
+    const inf = await informe(tipo, TIPOS[tipo].sinPeriodo ? null : p);
+    if (fmt === "pdf") await hacerPdf(inf); else hacerExcel(inf);
+    aviso(fmt === "pdf" ? "PDF descargado" : "Excel descargado");
+  } catch (e) { console.error(e); aviso("No se pudo generar el reporte"); }
+}
+
+function hacerExcel(inf) {
+  const aoa = [["CENTRO DE SERVICIOS EXPRESS AUTOMOTRIZ · LIAM"], [inf.titulo.toUpperCase()], [textoFiltros(inf).join("   ·   ")],
+    [inf.resumen.map(r => `${r.e}: ${r.v}`).join("   ·   ")], [], inf.cols.map(c => c[0]), ...inf.filas];
+  if (inf.total) aoa.push(inf.total);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const zf = { q: '"Q "#,##0.00', p: '0.0" %"', n: '#,##0.##' };
+  for (let r = 6; r < aoa.length; r++) inf.cols.forEach((c, i) => { const ref = XLSX.utils.encode_cell({ r, c: i }); if (ws[ref] && ws[ref].t === "n" && zf[c[1]]) ws[ref].z = zf[c[1]]; });
+  ws["!cols"] = inf.cols.map((c, i) => ({ wch: Math.min(45, Math.max(12, c[0].length + 3, ...inf.filas.slice(0, 200).map(f => String(celda(f[i], c[1])).length + 2))) }));
+  ws["!merges"] = [0, 1, 2, 3].map(r => ({ s: { r, c: 0 }, e: { r, c: Math.max(0, inf.cols.length - 1) } }));
+  ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 5, c: 0 }, e: { r: 5 + inf.filas.length, c: inf.cols.length - 1 } }) };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, inf.titulo.slice(0, 31));
+  XLSX.writeFile(wb, nombreArchivo(inf, "xlsx"));
+}
+
+async function logoData() {
+  if (!logoData.c) { const b = await (await fetch("img/marca.png")).blob(); logoData.c = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
+  return logoData.c;
+}
+
+async function hacerPdf(inf) {
+  const { jsPDF } = window.jspdf;
+  const d = new jsPDF({ orientation: inf.cols.length > 6 ? "landscape" : "portrait", unit: "pt", format: "letter" });
+  const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), M = 36;
+  const logo = await logoData();
+  const MARINO = [11, 31, 58], REAL = [30, 79, 163], ORO = [217, 164, 65];
+  const filtros = textoFiltros(inf);
+
+  // Encabezado: banda azul marino con logo, empresa, título del reporte y periodo
+  const cabecera = grande => {
+    const h = grande ? 92 : 50;
+    d.setFillColor(...MARINO); d.rect(0, 0, W, h, "F");
+    // círculos decorativos recortados dentro de la banda
+    d.saveGraphicsState(); d.rect(0, 0, W, h, null); d.clip(); d.discardPath();
+    d.setFillColor(22, 52, 104); d.circle(W - 40, h * 0.2, grande ? 110 : 70, "F");
+    d.setFillColor(30, 70, 140); d.circle(W - 10, -h * 0.4, grande ? 80 : 50, "F");
+    d.restoreGraphicsState();
+    const s = grande ? 52 : 30, y = (h - s) / 2;
+    d.setFillColor(42, 93, 181); d.roundedRect(M, y, s, s, s * 0.24, s * 0.24, "F");
+    d.addImage(logo, "PNG", M + s * 0.1, y + s * 0.1, s * 0.8, s * 0.8);
+    d.setTextColor(255, 255, 255); d.setFont("helvetica", "bold"); d.setFontSize(grande ? 15 : 11);
+    d.text("SERVIEXPRESS", M + s + 12, y + (grande ? 22 : 13));
+    const wSe = d.getTextWidth("SERVIEXPRESS ");
+    d.setTextColor(...ORO); d.text("LIAM", M + s + 12 + wSe, y + (grande ? 22 : 13));
+    d.setFont("helvetica", "normal"); d.setFontSize(grande ? 8 : 6.5); d.setTextColor(201, 216, 242);
+    d.text("CENTRO DE SERVICIOS EXPRESS AUTOMOTRIZ", M + s + 12, y + (grande ? 37 : 24));
+    d.setFont("helvetica", "bold"); d.setTextColor(255, 255, 255); d.setFontSize(grande ? 17 : 11);
+    d.text(inf.titulo.toUpperCase(), W - M, y + (grande ? 22 : 13), { align: "right" });
+    d.setFont("helvetica", "normal"); d.setFontSize(grande ? 9.5 : 7.5); d.setTextColor(...ORO);
+    d.text(inf.periodo ? inf.periodo.nombre : "Existencias actuales", W - M, y + (grande ? 37 : 24), { align: "right" });
+    d.setFillColor(...ORO); d.rect(0, h, W, 3, "F");
+    return h + 3;
+  };
+  let y = cabecera(true) + 16;
+
+  // Filtros como pastillas
+  d.setFontSize(8.5); let x = M;
+  filtros.forEach((f, i) => {
+    d.setFont("helvetica", i === 0 ? "bold" : "normal");
+    const w = d.getTextWidth(f) + 20;
+    if (x + w > W - M) { x = M; y += 24; }
+    d.setFillColor(i === 0 ? 227 : 238, i === 0 ? 236 : 241, i === 0 ? 250 : 245); d.roundedRect(x, y, w, 19, 9.5, 9.5, "F");
+    d.setTextColor(...(i === 0 ? REAL : MARINO)); d.text(f, x + 10, y + 12.6);
+    x += w + 8;
+  });
+  y += 32;
+
+  // Tarjetas de resumen
+  const k = inf.resumen.slice(0, 5), gap = 8, kw = (W - 2 * M - gap * (k.length - 1)) / k.length;
+  k.forEach((r, i) => {
+    const kx = M + i * (kw + gap);
+    d.setDrawColor(214, 223, 236); d.setFillColor(255, 255, 255); d.roundedRect(kx, y, kw, 48, 7, 7, "FD");
+    d.setFont("helvetica", "normal"); d.setFontSize(7.5); d.setTextColor(122, 135, 155); d.text(r.e, kx + 10, y + 17, { maxWidth: kw - 16 });
+    const color = /Ganancia/.test(r.e) ? [21, 128, 61] : /mínimo|Anuladas/.test(r.e) && r.v !== "0" ? [194, 65, 12] : MARINO;
+    d.setFont("helvetica", "bold"); d.setFontSize(12.5); d.setTextColor(...color);
+    let v = r.v; while (d.getTextWidth(v) > kw - 16 && v.length > 3) v = v.slice(0, -2) + "…";
+    d.text(v, kx + 10, y + 36);
+  });
+  y += 64;
+
+  // Tabla
+  const num = inf.cols.map(c => !!c[1]);
+  const columnStyles = {}; num.forEach((n, i) => { if (n) columnStyles[i] = { halign: "right" }; });
+  d.autoTable({
+    startY: y,
+    head: [inf.cols.map(c => c[0])],
+    body: inf.filas.length ? inf.filas.map(f => f.map((v, i) => celda(v, inf.cols[i][1]))) : [[{ content: "No hay datos en este periodo", colSpan: inf.cols.length, styles: { halign: "center", textColor: [122, 135, 155] } }]],
+    foot: inf.total && inf.filas.length ? [inf.total.map((v, i) => celda(v, inf.cols[i][1]))] : undefined,
+    showFoot: "lastPage", showHead: "everyPage",
+    theme: "plain",
+    styles: { font: "helvetica", fontSize: 8.5, cellPadding: { top: 6, bottom: 6, left: 7, right: 7 }, textColor: MARINO, lineColor: [230, 235, 242], lineWidth: { bottom: 0.6 } },
+    headStyles: { fillColor: MARINO, textColor: 255, fontStyle: "bold" },
+    footStyles: { fillColor: [227, 236, 250], textColor: MARINO, fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [247, 249, 252] },
+    columnStyles,
+    didParseCell: c => { if (c.section !== "body" && num[c.column.index]) c.cell.styles.halign = "right"; },
+    margin: { top: 70, left: M, right: M, bottom: 44 },
+    didDrawPage: c => { if (c.pageNumber > 1) cabecera(false); },
+  });
+
+  // Pie de página en todas las hojas
+  const n = d.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    d.setPage(i);
+    d.setDrawColor(214, 223, 236); d.setLineWidth(0.6); d.line(M, H - 30, W - M, H - 30);
+    d.setFont("helvetica", "normal"); d.setFontSize(7.5); d.setTextColor(147, 163, 186);
+    d.text(`ServiExpress Liam · Centro de Servicios Express Automotriz LIAM · ${filtros[1]}`, M, H - 18);
+    d.text(`Página ${i} de ${n}`, W - M, H - 18, { align: "right" });
+  }
+  d.save(nombreArchivo(inf, "pdf"));
+}
+
+// ---------------- Centro de reportes ----------------
+VISTAS.reportes = v => {
+  v.innerHTML = `<p style="color:var(--suave);font-size:13.5px;margin-bottom:14px">Elija el reporte que necesita</p>
+    <div class="grid g3">${Object.entries(TIPOS).map(([k, t], i) => `<button class="tarjeta mueve entra" style="--i:${i};text-align:left" data-rep="${k}">
+      <span class="ico grande" style="--c:var(--${t.c})">${t.e}</span><h3 style="font-size:16px;margin-top:12px">${t.t.replace("Reporte de ", "").replace(/^./, c => c.toUpperCase())}</h3>
+      <small style="color:var(--suave);font-size:12.5px">${t.d}</small></button>`).join("")}</div>`;
+  v.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => elegirReporte(b.dataset.rep));
+};
+
+function elegirReporte(tipo) {
+  const T = TIPOS[tipo];
+  let formato = "app";
+  ventana(`<div class="modal-cab"><span class="ico grande" style="--c:var(--${T.c})">${T.e}</span><div><h3>${T.t}</h3><small>${T.d}</small></div></div>
+    ${T.sinPeriodo ? `<div class="pill" style="display:block;padding:10px 12px;border-radius:12px;font-size:12.5px">Muestra las existencias de este momento: ${fHora(new Date())}</div>`
+      : `<div class="seccion" style="margin-top:6px">PERIODO</div>${chipsPeriodo(() => {})}`}
+    <div class="seccion" style="margin-top:10px">¿CÓMO LO QUIERE?</div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:10px" id="formatos">
+      ${[["app", "🖥️", "Ver aquí", "En el panel", "real"], ["pdf", "📄", "PDF", "Con encabezado", "rojo"], ["xlsx", "📗", "Excel", "Filtrar y sumar", "verde"]].map(([f, e, t, s, c]) =>
+        `<button class="tarjeta formato" data-f="${f}" style="padding:12px 8px;text-align:center;${f === "app" ? "border:2px solid var(--real);background:color-mix(in srgb,var(--real) 8%,var(--sup))" : ""}">
+        <span class="ico" style="--c:var(--${c});margin:0 auto">${e}</span><b style="display:block;margin-top:8px;font-size:13.5px">${t}</b><small style="color:var(--suave);font-size:11px">${s}</small></button>`).join("")}
+    </div>
+    <button class="boton" id="generar" style="margin-top:16px">Generar reporte</button>`);
+  document.querySelectorAll("#formatos .formato").forEach(b => b.onclick = () => {
+    formato = b.dataset.f;
+    document.querySelectorAll("#formatos .formato").forEach(x => { const on = x === b; x.style.border = on ? "2px solid var(--real)" : ""; x.style.background = on ? "color-mix(in srgb,var(--real) 8%,var(--sup))" : ""; });
+  });
+  $("#generar").onclick = () => {
+    cerrarVentana();
+    if (formato === "app") mostrar(T.ver);
+    else descargar(tipo, formato, periodoActual);
+  };
 }
