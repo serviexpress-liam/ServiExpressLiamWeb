@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServiExpress Liam · Panel</title>
+  <meta name="theme-color" content="#0B1F3A">
+  <link rel="icon" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/icono-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="estilos.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+  <!-- Pantalla de carga -->
+  <div id="carga" class="carga">
+    <div class="carga-icono"><img src="img/marca.png" alt=""></div>
+    <div class="carga-nombre">SERVIEXPRESS <b>LIAM</b></div>
+    <div class="carga-barra"><span></span></div>
+  </div>
+
+  <!-- Inicio de sesión -->
+  <section id="login" class="login oculto">
+    <div class="burbuja b1"></div><div class="burbuja b2"></div><div class="burbuja b3"></div>
+    <form id="formLogin" class="login-caja" autocomplete="on">
+      <div class="login-icono"><img src="img/marca.png" alt=""></div>
+      <h1>SERVIEXPRESS <span>LIAM</span></h1>
+      <p class="login-sub">Panel de consulta · Centro de Servicios Express Automotriz LIAM</p>
+      <label class="campo"><span>Usuario</span><input id="usuario" autocomplete="username" required></label>
+      <label class="campo"><span>Contraseña</span><input id="clave" type="password" autocomplete="current-password" required></label>
+      <div id="errorLogin" class="error"></div>
+      <button class="boton" id="btnEntrar" type="submit">Entrar</button>
+      <p class="login-nota">Use el mismo usuario y contraseña de la app.</p>
+    </form>
+  </section>
+
+  <!-- Panel -->
+  <div id="app" class="app oculto">
+    <aside id="menu" class="menu">
+      <div class="menu-marca">
+        <div class="menu-icono"><img src="img/marca.png" alt=""></div>
+        <div><b>SERVIEXPRESS</b><span>LIAM</span></div>
+      </div>
+      <nav id="nav"></nav>
+      <div class="menu-pie">
+        <button id="btnTema" class="item-menu"><span class="ico" style="--c:var(--real)">🌙</span><span>Tema oscuro</span></button>
+        <button id="btnSoporte" class="item-menu"><span class="ico" style="--c:var(--verde)">💬</span><span>Soporte técnico</span></button>
+        <button id="btnSalir" class="item-menu"><span class="ico" style="--c:var(--rojo)">🚪</span><span>Cerrar sesión</span></button>
+      </div>
+    </aside>
+    <div id="velo" class="velo"></div>
+    <main class="principal">
+      <header class="barra">
+        <button id="btnMenu" class="btn-menu" aria-label="Menú">☰</button>
+        <div class="barra-titulo"><span id="tituloIco" class="ico grande"></span><div><h2 id="titulo"></h2><small id="subtitulo"></small></div></div>
+        <div class="vivo"><i></i> En vivo</div>
+        <div class="yo"><div id="avatar" class="avatar"></div><div><b id="yoNombre"></b><small id="yoRol"></small></div></div>
+      </header>
+      <section id="vista" class="vista"></section>
+    </main>
+  </div>
+
+  <!-- Ventana de detalle -->
+  <div id="modal" class="modal oculto"><div class="modal-caja" id="modalCaja"></div></div>
+  <div id="aviso" class="aviso"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
