@@ -272,3 +272,19 @@ tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup));
 [data-tema="oscuro"] .campo { background: #24272C; } [data-tema="oscuro"] .campo input { color: #E8EAED; }
 .hero::after { display: none; }
 .hero small { color: var(--barra-txt); }
+
+/* ================= v2.3: grafito con línea roja (tema claro) ================= */
+:root { --barra: #2E333A; --barra-txt: #C9CDD3; --boton: #C8161D; --activo: #C8161D; --vino: #C8161D; --acero: #2E333A; --linea-roja: #C8161D; }
+[data-tema="oscuro"] { --boton: #B91C1C; --activo: #FF6B70; --acero: #2E333A; }
+.carga { background: #2E333A; }
+.carga-nombre { color: #E5E7EB; }
+.carga-barra { background: rgba(255,255,255,.2); }
+.carga-barra span { background: #C8161D; }
+.boton { box-shadow: 0 8px 20px rgba(200,22,29,.25); }
+.boton:hover { box-shadow: 0 12px 26px rgba(200,22,29,.32); }
+.campo:focus-within, .buscar:focus-within { box-shadow: 0 0 0 4px rgba(200,22,29,.1); }
+.chip.on { box-shadow: 0 6px 14px rgba(200,22,29,.22); }
+.hero, .menu-marca, .soporte-cab { border-bottom: 3px solid var(--linea-roja); }
+.login { background: linear-gradient(var(--barra) 0 44%, #C8161D 44% calc(44% + 3px), var(--fondo) calc(44% + 3px)); }
+[data-tema="oscuro"] .login { background: linear-gradient(#0B0B0D 0 44%, #FF1A2E 44% calc(44% + 3px), var(--fondo) calc(44% + 3px)); }
+[data-tema="oscuro"] .hero, [data-tema="oscuro"] .menu-marca, [data-tema="oscuro"] .soporte-cab { border-bottom-color: var(--neon); }

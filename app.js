@@ -538,12 +538,12 @@ function hacerExcel(inf) {
   const borde = { bottom: { style: "thin", color: { rgb: "E5E7EB" } } };
   const st = (ref, s) => { if (!ws[ref]) ws[ref] = { t: "s", v: "" }; ws[ref].s = s; };
   for (let c = 0; c < n; c++) {
-    st(XLSX.utils.encode_cell({ r: 0, c }), { font: { bold: true, sz: 16, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "7F1D1D" } }, alignment: { vertical: "center" } });
-    st(XLSX.utils.encode_cell({ r: 1, c }), { font: { sz: 11, color: { rgb: "F8D7D9" } }, fill: { fgColor: { rgb: "7F1D1D" } }, alignment: { vertical: "center" } });
+    st(XLSX.utils.encode_cell({ r: 0, c }), { font: { bold: true, sz: 16, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "2E333A" } }, alignment: { vertical: "center" } });
+    st(XLSX.utils.encode_cell({ r: 1, c }), { font: { sz: 11, color: { rgb: "D1D5DB" } }, fill: { fgColor: { rgb: "2E333A" } }, alignment: { vertical: "center" }, border: { bottom: { style: "medium", color: { rgb: "C8161D" } } } });
     st(XLSX.utils.encode_cell({ r: 2, c }), { font: { sz: 9, color: { rgb: "6B7280" } } });
     st(XLSX.utils.encode_cell({ r: 3, c }), { font: { sz: 9, color: { rgb: "6B7280" } }, fill: { fgColor: { rgb: "F3F4F6" } } });
     st(XLSX.utils.encode_cell({ r: 4, c }), { font: { bold: true, sz: 12, color: { rgb: "141518" } }, fill: { fgColor: { rgb: "F3F4F6" } } });
-    st(XLSX.utils.encode_cell({ r: 6, c }), { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "4B5563" } }, alignment: { horizontal: inf.cols[c][1] ? "right" : "left" } });
+    st(XLSX.utils.encode_cell({ r: 6, c }), { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "2E333A" } }, alignment: { horizontal: inf.cols[c][1] ? "right" : "left" } });
   }
   for (let r = 7; r < aoa.length; r++) {
     const total = inf.total && r === aoa.length - 1;
@@ -573,14 +573,14 @@ async function hacerPdf(inf) {
   const d = new jsPDF({ orientation: inf.cols.length > 6 ? "landscape" : "portrait", unit: "pt", format: "letter" });
   const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), M = 36;
   const logo = await logoData();
-  const MARINO = [20, 21, 24], REAL = [20, 21, 24], VINO = [127, 29, 29], ROSA = [242, 196, 196], ACERO = [75, 85, 99];
+  const MARINO = [20, 21, 24], REAL = [20, 21, 24], VINO = [46, 51, 58], ROSA = [201, 205, 211], ACERO = [46, 51, 58], ROJO = [200, 22, 29];
   const filtros = textoFiltros(inf);
   const prop = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im.width / im.height); im.onerror = () => ok(1.57); im.src = logo; });
 
-  // Encabezado: franja rojo vino con el logo, empresa, título del reporte y periodo
+  // Encabezado: franja grafito con línea roja, el logo, empresa, título del reporte y periodo
   const cabecera = grande => {
     const h = grande ? 92 : 50;
-    d.setFillColor(...VINO); d.rect(0, 0, W, h, "F");
+    d.setFillColor(...VINO); d.rect(0, 0, W, h, "F"); d.setFillColor(...ROJO); d.rect(0, h, W, 3, "F");
     const lh = grande ? 62 : 38, lw = lh * prop, ly = (h - lh) / 2;
     d.addImage(logo, "PNG", M - 4, ly, lw, lh);
     const x = M + lw + 6, y = (h - (grande ? 44 : 30)) / 2;
@@ -592,7 +592,7 @@ async function hacerPdf(inf) {
     d.text(inf.titulo.toUpperCase(), W - M, y + (grande ? 20 : 12), { align: "right" });
     d.setFont("helvetica", "normal"); d.setFontSize(grande ? 9.5 : 7.5); d.setTextColor(...ROSA);
     d.text(inf.periodo ? inf.periodo.nombre : "Existencias actuales", W - M, y + (grande ? 35 : 23), { align: "right" });
-    return h;
+    return h + 3;
   };
   let y = cabecera(true) + 16;
 
