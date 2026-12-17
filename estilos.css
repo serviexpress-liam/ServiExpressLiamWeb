@@ -211,3 +211,64 @@ tfoot td { font-weight: 800; background: color-mix(in srgb, var(--real) 12%, var
   body { background: #fff; } .vista { padding: 0; } .tarjeta, .fila, .tabla-caja { box-shadow: none; }
   .entra { opacity: 1 !important; animation: none !important; }
 }
+
+/* ================= Centro de Servicios Liam (v2): rojo vino en tema claro, negro con neón rojo en oscuro ================= */
+:root {
+  --marino: #141518; --real: #1F2329; --cielo: #9CA3AF; --rojo: #D7191F; --vino: #7F1D1D; --acero: #4B5563; --neon: #FF1A2E;
+  --fondo: #F3F4F6; --campo: #F3F4F6; --texto: #141518; --suave: #6B7280; --borde: #E1E3E8; --linea: #EEF0F3;
+  --barra: #7F1D1D; --barra-txt: #F2C4C4; --boton: #7F1D1D; --activo: #7F1D1D;
+  --sombra: 0 4px 14px rgba(0,0,0,.06); --sombra2: 0 14px 34px rgba(0,0,0,.14);
+}
+[data-tema="oscuro"] {
+  --fondo: #0F1012; --sup: #1B1D21; --campo: #24272C; --texto: #E8EAED; --suave: #9AA0A8; --borde: #2A2D33; --linea: #24272C;
+  --real: #E8EAED; --barra: #0B0B0D; --barra-txt: #C9CDD3; --boton: #9B1C1C; --activo: #FF6B70;
+}
+.carga { background: radial-gradient(circle at 50% 35%, #3a0a0d, #141518 55%, #0b0b0d); }
+.carga-logo { width: min(340px, 78vw); animation: zoom .7s cubic-bezier(.2,1.4,.4,1) both; }
+.carga-nombre { font: 500 14px Inter; letter-spacing: 1px; color: #C9CDD3; }
+.carga-barra { background: #3A1C1E; }
+.carga-barra span { background: #D7191F; }
+.login { background: linear-gradient(var(--barra) 0 44%, var(--fondo) 44%); }
+.burbuja { display: none; }
+.login-caja { color: #141518; padding-top: 26px; }
+.login-logo { width: 260px; max-width: 80%; display: block; margin: -215px auto 46px; filter: drop-shadow(0 10px 18px rgba(0,0,0,.35)); }
+.login h1 { letter-spacing: 0; font-size: 24px; }
+.login h1 span { color: var(--vino); }
+.login-sub { color: #6B7280; }
+.campo { background: #F3F4F6; }
+.campo:focus-within { border-color: var(--vino); box-shadow: 0 0 0 4px rgba(127,29,29,.12); }
+.campo span { color: var(--vino); }
+.campo input { color: #141518; }
+.boton { background: var(--boton); box-shadow: 0 8px 20px rgba(127,29,29,.28); }
+.boton:hover { box-shadow: 0 12px 26px rgba(127,29,29,.36); }
+.login-nota { color: #9CA3AF; }
+.menu-marca { background: var(--barra); }
+.menu-icono { background: #101012; border-color: rgba(255,255,255,.12); overflow: hidden; }
+.menu-icono img { width: 100%; }
+.menu-marca b { font-size: 14px; letter-spacing: 0; }
+.menu-marca span { color: var(--barra-txt); letter-spacing: 1px; font-size: 13px; }
+.item-menu.on { background: color-mix(in srgb, var(--activo) 12%, transparent); color: var(--activo); }
+.seccion { color: var(--suave); }
+.chip { color: var(--texto); }
+.chip:hover { border-color: var(--texto); }
+.chip.on { background: var(--boton); box-shadow: 0 6px 14px rgba(127,29,29,.25); }
+.buscar:focus-within { border-color: var(--vino); box-shadow: 0 0 0 4px rgba(127,29,29,.1); }
+.btn2 { color: var(--texto); }
+th { background: var(--acero); }
+tfoot td { background: color-mix(in srgb, var(--acero) 14%, var(--sup)) !important; }
+tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup)); }
+.barra-prog span { background: var(--acero); }
+.top .t1 span:last-child { color: var(--texto); }
+.hero { background: var(--barra); }
+.soporte-cab { background: var(--barra); }
+.modal, .velo.ver { background: rgba(0,0,0,.5); }
+.dato.total b, .cerrar { color: var(--texto); }
+.avatar { color: #141518; }
+[data-tema="oscuro"] .hero, [data-tema="oscuro"] .menu-marca, [data-tema="oscuro"] .soporte-cab {
+  border-bottom: 3px solid var(--neon); box-shadow: 0 4px 16px rgba(255,26,46,.45), 0 1px 4px rgba(255,26,46,.8);
+}
+[data-tema="oscuro"] .login { background: linear-gradient(#0B0B0D 0 44%, var(--fondo) 44%); }
+[data-tema="oscuro"] .login-caja { background: #1B1D21; color: #E8EAED; }
+[data-tema="oscuro"] .campo { background: #24272C; } [data-tema="oscuro"] .campo input { color: #E8EAED; }
+.hero::after { display: none; }
+.hero small { color: var(--barra-txt); }

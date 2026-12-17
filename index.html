@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ServiExpress Liam · Panel</title>
-  <meta name="theme-color" content="#0B1F3A">
+  <title>Centro de Servicios Liam · Panel</title>
+  <meta name="theme-color" content="#7F1D1D">
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/icono-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="estilos.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
@@ -19,8 +19,8 @@
 
   <!-- Pantalla de carga -->
   <div id="carga" class="carga">
-    <div class="carga-icono"><img src="img/marca.png" alt=""></div>
-    <div class="carga-nombre">SERVIEXPRESS <b>LIAM</b></div>
+    <img class="carga-logo" src="img/logo_liam.png" alt="Centro de Servicios Liam">
+    <div class="carga-nombre">Aceitera · Taller · Carwash</div>
     <div class="carga-barra"><span></span></div>
   </div>
 
@@ -28,9 +28,9 @@
   <section id="login" class="login oculto">
     <div class="burbuja b1"></div><div class="burbuja b2"></div><div class="burbuja b3"></div>
     <form id="formLogin" class="login-caja" autocomplete="on">
-      <div class="login-icono"><img src="img/marca.png" alt=""></div>
-      <h1>SERVIEXPRESS <span>LIAM</span></h1>
-      <p class="login-sub">Panel de consulta · Centro de Servicios Express Automotriz LIAM</p>
+      <img class="login-logo" src="img/logo_liam.png" alt="Centro de Servicios Liam">
+      <h1>Bienvenido</h1>
+      <p class="login-sub">Panel de consulta · Centro de Servicios Liam</p>
       <label class="campo"><span>Usuario</span><input id="usuario" autocomplete="username" required></label>
       <label class="campo"><span>Contraseña</span><input id="clave" type="password" autocomplete="current-password" required></label>
       <div id="errorLogin" class="error"></div>
@@ -44,7 +44,7 @@
     <aside id="menu" class="menu">
       <div class="menu-marca">
         <div class="menu-icono"><img src="img/marca.png" alt=""></div>
-        <div><b>SERVIEXPRESS</b><span>LIAM</span></div>
+        <div><b>Centro de Servicios</b><span>Liam</span></div>
       </div>
       <nav id="nav"></nav>
       <div class="menu-pie">

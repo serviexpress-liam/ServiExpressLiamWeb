@@ -1,4 +1,4 @@
-// ServiExpress Liam · Panel web de consulta (solo lectura)
+// Centro de Servicios Liam · Panel web de consulta (solo lectura)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, where, getDocs, onSnapshot, doc, getDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -20,10 +20,11 @@ const pct = n => (Number(n) || 0).toLocaleString("en-US", { maximumFractionDigit
 const dos = n => String(n).padStart(2, "0");
 const fCorta = d => d ? `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}` : "";
 const fHora = d => d ? `${fCorta(d)} ${dos(d.getHours())}:${dos(d.getMinutes())}` : "";
-const margenDe = (costo, precio) => costo > 0 ? (precio - costo) / costo * 100 : 0;
+// Margen sobre la venta: (precio − costo) ÷ precio
+const margenDe = (costo, precio) => precio > 0 && costo > 0 ? (precio - costo) / precio * 100 : 0;
 const ROLES = { soporte: "Soporte técnico", master: "Dueño (máster)", admin: "Administrador", empleado: "Empleado" };
 const COLORES = ["var(--real)", "var(--oro)", "var(--rojo)", "var(--teal)", "var(--vio)", "var(--verde)"];
-const HEX = { real: "#1E4FA3", oro: "#D9A441", rojo: "#C2410C", teal: "#0E7490", vio: "#7C3AED", verde: "#15803D", cielo: "#4C82DB" };
+const HEX = { real: "#4B5563", oro: "#D9A441", rojo: "#D7191F", teal: "#0E7490", vio: "#7C3AED", verde: "#15803D", cielo: "#9CA3AF" };
 const colorDe = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORES[h % COLORES.length]; };
 const iniciales = p => (p.categoria || p.nombre || "?").trim().slice(0, 2).toUpperCase();
 const PAGO = { "Efectivo": ["💵", "var(--verde)"], "Tarjeta": ["💳", "var(--real)"], "Transferencia": ["🔁", "var(--vio)"], "Crédito": ["🤝", "var(--oro)"] };
@@ -93,7 +94,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarVentan
 
 $("#btnSoporte").onclick = () => ventana(`
   <div class="soporte-cab"><div class="avatar">S</div><h3>Soporte técnico</h3><small style="color:#C9D8F2">Mantenimiento y actualizaciones de la app</small></div>
-  <a class="wa" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Hola, necesito ayuda con ServiExpress Liam")}" target="_blank" rel="noopener">
+  <a class="wa" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Hola, necesito ayuda con el panel de Centro de Servicios Liam")}" target="_blank" rel="noopener">
     <i>💬</i><div><b>WhatsApp</b><br>+502 3588 6835</div><span>Escribir ›</span></a>`);
 
 // ---------------- Sesión ----------------
@@ -241,7 +242,7 @@ const VISTAS = {
       $("#kpis").innerHTML =
         kpi(1, "🧾", "real", "Ventas de hoy", { n: deHoy.length, f: "n" }) +
         kpi(2, "🛒", "vio", "Promedio por venta hoy", { n: prom, f: "q" }) +
-        (esAdmin() ? kpi(3, "💰", "verde", "Ganancia del mes", { n: gMes, f: "q" }, `<em class="sube">${pct(tMes ? gMes / (tMes - gMes || 1) * 100 : 0)} sobre el costo</em>`)
+        (esAdmin() ? kpi(3, "💰", "verde", "Ganancia del mes", { n: gMes, f: "q" }, `<em class="sube">${pct(tMes ? gMes / tMes * 100 : 0)} de margen</em>`)
           : kpi(3, "🏷️", "rojo", "Productos", { n: productos.length, f: "n" })) +
         kpi(4, "⚠️", "rojo", "Bajo el mínimo", { n: bajos.length, f: "n" }, `<em class="baja">${bajos.filter(p => (Number(p.existencia) || 0) <= 0).length} agotados</em>`);
       contar(v);
@@ -430,9 +431,9 @@ function reporteVentas(v, tipo) {
       const filas = Object.values(g).sort((a, b) => (b.v - b.k) - (a.v - a.k));
       const V = filas.reduce((a, f) => a + f.v, 0), K = filas.reduce((a, f) => a + f.k, 0), max = Math.max(1, ...filas.map(f => f.v - f.k));
       html = `<div class="grid g4">${kpi(0, "💵", "real", "Total vendido", { n: V, f: "q" })}${kpi(1, "🧮", "oro", "Costo de lo vendido", { n: K, f: "q" })}
-        ${kpi(2, "💰", "verde", "Ganancia", { n: V - K, f: "q" })}${kpi(3, "📈", "verde", "Ganancia sobre el costo", { n: margenDe(K, V), f: "p" })}</div>
+        ${kpi(2, "💰", "verde", "Ganancia", { n: V - K, f: "q" })}${kpi(3, "📈", "verde", "Margen sobre la venta", { n: margenDe(K, V), f: "p" })}</div>
         <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar("ganancia")}</div>
-        ${filas.length ? tabla([{ t: "Producto" }, { t: "Cantidad", n: 1 }, { t: "Vendido", n: 1 }, { t: "Costo", n: 1 }, { t: "Ganancia", n: 1 }, { t: "% s/costo", n: 1 }, { t: "" }],
+        ${filas.length ? tabla([{ t: "Producto" }, { t: "Cantidad", n: 1 }, { t: "Vendido", n: 1 }, { t: "Costo", n: 1 }, { t: "Ganancia", n: 1 }, { t: "% margen", n: 1 }, { t: "" }],
           filas.map(f => [`<b>${esc(f.n)}</b>`, cant(f.c), q(f.v), q(f.k), `<b style="color:var(--verde)">${q(f.v - f.k)}</b>`, pct(margenDe(f.k, f.v)), `<div class="barra-prog" style="width:120px;margin:0"><span data-w="${Math.max(0, (f.v - f.k) / max * 100)}"></span></div>`]),
           ["TOTAL", "", q(V), q(K), q(V - K), pct(margenDe(K, V)), ""]) : vacio("💰", "No hubo ventas en este periodo")}`;
     } else {
@@ -500,8 +501,8 @@ async function informe(tipo, p) {
   if (tipo === "ganancia") {
     const g = {}; items.forEach(i => { const x = g[i.n] ||= { n: i.n, c: 0, v: 0, k: 0 }; x.c += i.c; x.v += i.c * i.pr; x.k += i.c * i.k; });
     const f = Object.values(g).sort((a, b) => (b.v - b.k) - (a.v - a.k)), V = f.reduce((a, x) => a + x.v, 0), K = f.reduce((a, x) => a + x.k, 0);
-    return { tipo, titulo: T.t, periodo: p, resumen: [R("Total vendido", q(V)), R("Costo de lo vendido", q(K)), R("Ganancia", q(V - K)), R("Ganancia sobre el costo", pct(margenDe(K, V)))],
-      cols: [["Producto"], ["Cantidad", "n"], ["Vendido", "q"], ["Costo", "q"], ["Ganancia", "q"], ["% s/costo", "p"]],
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Total vendido", q(V)), R("Costo de lo vendido", q(K)), R("Ganancia", q(V - K)), R("Margen sobre la venta", pct(margenDe(K, V)))],
+      cols: [["Producto"], ["Cantidad", "n"], ["Vendido", "q"], ["Costo", "q"], ["Ganancia", "q"], ["% margen", "p"]],
       filas: f.map(x => [x.n, x.c, x.v, x.k, x.v - x.k, margenDe(x.k, x.v)]), total: ["TOTAL", f.reduce((a, x) => a + x.c, 0), V, K, V - K, margenDe(K, V)] };
   }
   const g = {}; ventas.forEach(x => { const k = x.usuarioNombre || "Sin nombre"; const y = g[k] ||= { n: k, c: 0, t: 0, ga: 0 }; y.c++; y.t += x.total; y.ga += x.total - x.costoTotal; });
@@ -528,21 +529,42 @@ async function descargar(tipo, fmt, p) {
 }
 
 function hacerExcel(inf) {
-  const aoa = [["CENTRO DE SERVICIOS EXPRESS AUTOMOTRIZ · LIAM"], [inf.titulo.toUpperCase()], [textoFiltros(inf).join("   ·   ")],
-    [inf.resumen.map(r => `${r.e}: ${r.v}`).join("   ·   ")], [], inf.cols.map(c => c[0]), ...inf.filas];
+  const n = inf.cols.length;
+  const aoa = [["CENTRO DE SERVICIOS LIAM"], [`${inf.titulo} · ${inf.periodo ? inf.periodo.nombre : "Existencias actuales"}`], [textoFiltros(inf).join("   ·   ") + "   ·   Aceitera · Taller · Carwash"],
+    inf.resumen.slice(0, n).map(r => r.e), inf.resumen.slice(0, n).map(r => r.v), [], inf.cols.map(c => c[0]), ...inf.filas];
   if (inf.total) aoa.push(inf.total);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const zf = { q: '"Q "#,##0.00', p: '0.0" %"', n: '#,##0.##' };
-  for (let r = 6; r < aoa.length; r++) inf.cols.forEach((c, i) => { const ref = XLSX.utils.encode_cell({ r, c: i }); if (ws[ref] && ws[ref].t === "n" && zf[c[1]]) ws[ref].z = zf[c[1]]; });
-  ws["!cols"] = inf.cols.map((c, i) => ({ wch: Math.min(45, Math.max(12, c[0].length + 3, ...inf.filas.slice(0, 200).map(f => String(celda(f[i], c[1])).length + 2))) }));
-  ws["!merges"] = [0, 1, 2, 3].map(r => ({ s: { r, c: 0 }, e: { r, c: Math.max(0, inf.cols.length - 1) } }));
-  ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 5, c: 0 }, e: { r: 5 + inf.filas.length, c: inf.cols.length - 1 } }) };
+  const borde = { bottom: { style: "thin", color: { rgb: "E5E7EB" } } };
+  const st = (ref, s) => { if (!ws[ref]) ws[ref] = { t: "s", v: "" }; ws[ref].s = s; };
+  for (let c = 0; c < n; c++) {
+    st(XLSX.utils.encode_cell({ r: 0, c }), { font: { bold: true, sz: 16, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "7F1D1D" } }, alignment: { vertical: "center" } });
+    st(XLSX.utils.encode_cell({ r: 1, c }), { font: { sz: 11, color: { rgb: "F8D7D9" } }, fill: { fgColor: { rgb: "7F1D1D" } }, alignment: { vertical: "center" } });
+    st(XLSX.utils.encode_cell({ r: 2, c }), { font: { sz: 9, color: { rgb: "6B7280" } } });
+    st(XLSX.utils.encode_cell({ r: 3, c }), { font: { sz: 9, color: { rgb: "6B7280" } }, fill: { fgColor: { rgb: "F3F4F6" } } });
+    st(XLSX.utils.encode_cell({ r: 4, c }), { font: { bold: true, sz: 12, color: { rgb: "141518" } }, fill: { fgColor: { rgb: "F3F4F6" } } });
+    st(XLSX.utils.encode_cell({ r: 6, c }), { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "4B5563" } }, alignment: { horizontal: inf.cols[c][1] ? "right" : "left" } });
+  }
+  for (let r = 7; r < aoa.length; r++) {
+    const total = inf.total && r === aoa.length - 1;
+    inf.cols.forEach((c, i) => {
+      const ref = XLSX.utils.encode_cell({ r, c: i });
+      if (!ws[ref]) ws[ref] = { t: "s", v: "" };
+      if (ws[ref].t === "n" && zf[c[1]]) ws[ref].z = zf[c[1]];
+      ws[ref].s = total ? { font: { bold: true }, fill: { fgColor: { rgb: "E5E7EB" } }, numFmt: zf[c[1]] }
+        : { border: borde, fill: (r - 7) % 2 ? { fgColor: { rgb: "F6F7F8" } } : undefined, numFmt: zf[c[1]] };
+    });
+  }
+  ws["!rows"] = [{ hpt: 30 }, { hpt: 20 }];
+  ws["!cols"] = inf.cols.map((c, i) => ({ wch: Math.min(45, Math.max(14, c[0].length + 3, ...inf.filas.slice(0, 200).map(f => String(celda(f[i], c[1])).length + 2))) }));
+  ws["!merges"] = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: Math.max(0, n - 1) } }));
+  ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 6, c: 0 }, e: { r: 6 + inf.filas.length, c: n - 1 } }) };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, inf.titulo.slice(0, 31));
   XLSX.writeFile(wb, nombreArchivo(inf, "xlsx"));
 }
 
 async function logoData() {
-  if (!logoData.c) { const b = await (await fetch("img/marca.png")).blob(); logoData.c = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
+  if (!logoData.c) { const b = await (await fetch("img/logo_liam.png")).blob(); logoData.c = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
   return logoData.c;
 }
 
@@ -551,33 +573,26 @@ async function hacerPdf(inf) {
   const d = new jsPDF({ orientation: inf.cols.length > 6 ? "landscape" : "portrait", unit: "pt", format: "letter" });
   const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), M = 36;
   const logo = await logoData();
-  const MARINO = [11, 31, 58], REAL = [30, 79, 163], ORO = [217, 164, 65];
+  const MARINO = [20, 21, 24], REAL = [20, 21, 24], VINO = [127, 29, 29], ROSA = [242, 196, 196], ACERO = [75, 85, 99];
   const filtros = textoFiltros(inf);
+  const prop = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im.width / im.height); im.onerror = () => ok(1.57); im.src = logo; });
 
-  // Encabezado: banda azul marino con logo, empresa, título del reporte y periodo
+  // Encabezado: franja rojo vino con el logo, empresa, título del reporte y periodo
   const cabecera = grande => {
     const h = grande ? 92 : 50;
-    d.setFillColor(...MARINO); d.rect(0, 0, W, h, "F");
-    // círculos decorativos recortados dentro de la banda
-    d.saveGraphicsState(); d.rect(0, 0, W, h, null); d.clip(); d.discardPath();
-    d.setFillColor(22, 52, 104); d.circle(W - 40, h * 0.2, grande ? 110 : 70, "F");
-    d.setFillColor(30, 70, 140); d.circle(W - 10, -h * 0.4, grande ? 80 : 50, "F");
-    d.restoreGraphicsState();
-    const s = grande ? 52 : 30, y = (h - s) / 2;
-    d.setFillColor(42, 93, 181); d.roundedRect(M, y, s, s, s * 0.24, s * 0.24, "F");
-    d.addImage(logo, "PNG", M + s * 0.1, y + s * 0.1, s * 0.8, s * 0.8);
-    d.setTextColor(255, 255, 255); d.setFont("helvetica", "bold"); d.setFontSize(grande ? 15 : 11);
-    d.text("SERVIEXPRESS", M + s + 12, y + (grande ? 22 : 13));
-    const wSe = d.getTextWidth("SERVIEXPRESS ");
-    d.setTextColor(...ORO); d.text("LIAM", M + s + 12 + wSe, y + (grande ? 22 : 13));
-    d.setFont("helvetica", "normal"); d.setFontSize(grande ? 8 : 6.5); d.setTextColor(201, 216, 242);
-    d.text("CENTRO DE SERVICIOS EXPRESS AUTOMOTRIZ", M + s + 12, y + (grande ? 37 : 24));
-    d.setFont("helvetica", "bold"); d.setTextColor(255, 255, 255); d.setFontSize(grande ? 17 : 11);
-    d.text(inf.titulo.toUpperCase(), W - M, y + (grande ? 22 : 13), { align: "right" });
-    d.setFont("helvetica", "normal"); d.setFontSize(grande ? 9.5 : 7.5); d.setTextColor(...ORO);
-    d.text(inf.periodo ? inf.periodo.nombre : "Existencias actuales", W - M, y + (grande ? 37 : 24), { align: "right" });
-    d.setFillColor(...ORO); d.rect(0, h, W, 3, "F");
-    return h + 3;
+    d.setFillColor(...VINO); d.rect(0, 0, W, h, "F");
+    const lh = grande ? 62 : 38, lw = lh * prop, ly = (h - lh) / 2;
+    d.addImage(logo, "PNG", M - 4, ly, lw, lh);
+    const x = M + lw + 6, y = (h - (grande ? 44 : 30)) / 2;
+    d.setTextColor(255, 255, 255); d.setFont("helvetica", "bold"); d.setFontSize(grande ? 12 : 9);
+    d.text("CENTRO DE SERVICIOS LIAM", x, y + (grande ? 20 : 12));
+    d.setFont("helvetica", "normal"); d.setFontSize(grande ? 8 : 6.5); d.setTextColor(...ROSA);
+    d.text("Aceitera · Taller · Carwash", x, y + (grande ? 35 : 23));
+    d.setFont("helvetica", "bold"); d.setTextColor(255, 255, 255); d.setFontSize(grande ? 13 : 9.5);
+    d.text(inf.titulo.toUpperCase(), W - M, y + (grande ? 20 : 12), { align: "right" });
+    d.setFont("helvetica", "normal"); d.setFontSize(grande ? 9.5 : 7.5); d.setTextColor(...ROSA);
+    d.text(inf.periodo ? inf.periodo.nombre : "Existencias actuales", W - M, y + (grande ? 35 : 23), { align: "right" });
+    return h;
   };
   let y = cabecera(true) + 16;
 
@@ -587,7 +602,7 @@ async function hacerPdf(inf) {
     d.setFont("helvetica", i === 0 ? "bold" : "normal");
     const w = d.getTextWidth(f) + 20;
     if (x + w > W - M) { x = M; y += 24; }
-    d.setFillColor(i === 0 ? 227 : 238, i === 0 ? 236 : 241, i === 0 ? 250 : 245); d.roundedRect(x, y, w, 19, 9.5, 9.5, "F");
+    d.setFillColor(i === 0 ? 229 : 243, i === 0 ? 231 : 244, i === 0 ? 235 : 246); d.roundedRect(x, y, w, 19, 9.5, 9.5, "F");
     d.setTextColor(...(i === 0 ? REAL : MARINO)); d.text(f, x + 10, y + 12.6);
     x += w + 8;
   });
@@ -597,9 +612,9 @@ async function hacerPdf(inf) {
   const k = inf.resumen.slice(0, 5), gap = 8, kw = (W - 2 * M - gap * (k.length - 1)) / k.length;
   k.forEach((r, i) => {
     const kx = M + i * (kw + gap);
-    d.setDrawColor(214, 223, 236); d.setFillColor(255, 255, 255); d.roundedRect(kx, y, kw, 48, 7, 7, "FD");
-    d.setFont("helvetica", "normal"); d.setFontSize(7.5); d.setTextColor(122, 135, 155); d.text(r.e, kx + 10, y + 17, { maxWidth: kw - 16 });
-    const color = /Ganancia/.test(r.e) ? [21, 128, 61] : /mínimo|Anuladas/.test(r.e) && r.v !== "0" ? [194, 65, 12] : MARINO;
+    d.setDrawColor(225, 227, 232); d.setFillColor(255, 255, 255); d.roundedRect(kx, y, kw, 48, 7, 7, "FD");
+    d.setFont("helvetica", "normal"); d.setFontSize(7.5); d.setTextColor(107, 114, 128); d.text(r.e, kx + 10, y + 17, { maxWidth: kw - 16 });
+    const color = /Ganancia/.test(r.e) ? [21, 128, 61] : /mínimo|Anuladas/.test(r.e) && r.v !== "0" ? [215, 25, 31] : MARINO;
     d.setFont("helvetica", "bold"); d.setFontSize(12.5); d.setTextColor(...color);
     let v = r.v; while (d.getTextWidth(v) > kw - 16 && v.length > 3) v = v.slice(0, -2) + "…";
     d.text(v, kx + 10, y + 36);
@@ -616,10 +631,10 @@ async function hacerPdf(inf) {
     foot: inf.total && inf.filas.length ? [inf.total.map((v, i) => celda(v, inf.cols[i][1]))] : undefined,
     showFoot: "lastPage", showHead: "everyPage",
     theme: "plain",
-    styles: { font: "helvetica", fontSize: 8.5, cellPadding: { top: 6, bottom: 6, left: 7, right: 7 }, textColor: MARINO, lineColor: [230, 235, 242], lineWidth: { bottom: 0.6 } },
-    headStyles: { fillColor: MARINO, textColor: 255, fontStyle: "bold" },
-    footStyles: { fillColor: [227, 236, 250], textColor: MARINO, fontStyle: "bold" },
-    alternateRowStyles: { fillColor: [247, 249, 252] },
+    styles: { font: "helvetica", fontSize: 8.5, cellPadding: { top: 6, bottom: 6, left: 7, right: 7 }, textColor: MARINO, lineColor: [229, 231, 235], lineWidth: { bottom: 0.6 } },
+    headStyles: { fillColor: ACERO, textColor: 255, fontStyle: "bold" },
+    footStyles: { fillColor: [229, 231, 235], textColor: MARINO, fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [246, 247, 248] },
     columnStyles,
     didParseCell: c => { if (c.section !== "body" && num[c.column.index]) c.cell.styles.halign = "right"; },
     margin: { top: 70, left: M, right: M, bottom: 44 },
@@ -630,9 +645,9 @@ async function hacerPdf(inf) {
   const n = d.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     d.setPage(i);
-    d.setDrawColor(214, 223, 236); d.setLineWidth(0.6); d.line(M, H - 30, W - M, H - 30);
-    d.setFont("helvetica", "normal"); d.setFontSize(7.5); d.setTextColor(147, 163, 186);
-    d.text(`ServiExpress Liam · Centro de Servicios Express Automotriz LIAM · ${filtros[1]}`, M, H - 18);
+    d.setDrawColor(225, 227, 232); d.setLineWidth(0.6); d.line(M, H - 30, W - M, H - 30);
+    d.setFont("helvetica", "normal"); d.setFontSize(7.5); d.setTextColor(156, 163, 175);
+    d.text(`Centro de Servicios Liam · ${filtros[1]}`, M, H - 18);
     d.text(`Página ${i} de ${n}`, W - M, H - 18, { align: "right" });
   }
   d.save(nombreArchivo(inf, "pdf"));
