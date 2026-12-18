@@ -318,12 +318,14 @@ const VISTAS = {
       $("#cuerpo").innerHTML = `<div class="hero entra"><div style="position:relative;z-index:1"><small>${esc(periodoActual.nombre)}</small><div class="num" data-contar="${total}" data-fmt="q">${q(0)}</div><small>Total vendido</small></div>
         <div class="lado"><div><small>Ventas</small><b>${validas.length}</b></div><div><small>Promedio</small><b>${q(validas.length ? total / validas.length : 0)}</b></div>${esAdmin() ? `<div><small>Ganancia</small><b>${q(validas.reduce((a, x) => a + x.total - x.costoTotal, 0))}</b></div>` : ""}</div></div>
         <div class="tit"><h3>${todas.length} venta${todas.length === 1 ? "" : "s"}</h3>${botonesExportar("ventas")}</div>
-        <div class="filas">${todas.length ? todas.map((x, i) => { const [e, c] = x.anulada ? ["⛔", "var(--rojo)"] : (PAGO[x.formaPago] || ["🧾", "var(--real)"]);
-          return `<div class="fila toca entra" style="--i:${Math.min(i, 14)}" data-id="${x.id}"><span class="ico grande" style="--c:${c}">${e}</span>
-          <div class="tx"><b>Venta · ${x.items.length} producto${x.items.length === 1 ? "" : "s"}</b><small>${fHora(x.fecha)} · ${esc(x.usuarioNombre)}</small></div>
-          <div class="der"><b style="${x.anulada ? "color:var(--suave);text-decoration:line-through" : ""}">${q(x.total)}</b><span class="pill" style="--c:${c}">${x.anulada ? "Anulada" : esc(x.formaPago || "—")}</span></div></div>`; }).join("") : vacio("🧾", "No hay ventas en este periodo")}</div>`;
+        ${todas.length ? listaVentasPorDia(todas) : vacio("🧾", "No hay ventas en este periodo")}`;
       contar(v);
-      v.querySelectorAll(".fila[data-id]").forEach(f => f.onclick = () => detalleVenta(todas.find(x => x.id === f.dataset.id)));
+      v.querySelectorAll(".venta-card").forEach(card => {
+        const x = todas.find(y => y.id === card.dataset.id);
+        card.querySelector(".venta-fila").onclick = () => card.classList.toggle("abierta");
+        card.querySelector("[data-ver]").onclick = () => detalleVenta(x);
+        card.querySelector("[data-pdf]").onclick = () => pdfVenta(x, Number(card.dataset.n));
+      });
     };
     cargar();
   },
@@ -399,7 +401,7 @@ const VISTAS = {
   async usuarios(v) {
     v.innerHTML = esqueleto(3);
     const s = await getDocs(collection(db, "users")).catch(() => null);
-    const lista = s ? s.docs.map(d => d.data()) : [];
+    const lista = s ? s.docs.map(d => d.data()).filter(u => !u.eliminado) : [];
     const orden = { soporte: 0, master: 1, admin: 2, empleado: 3 };
     lista.sort((a, b) => (orden[a.rol] ?? 9) - (orden[b.rol] ?? 9) || (a.nombre || "").localeCompare(b.nombre || ""));
     v.innerHTML = `<p style="color:var(--suave);font-size:13px;margin-bottom:12px">Los usuarios se agregan y cambian desde la app. Aquí solo se consultan.</p><div class="filas">${lista.map((u, i) => `<div class="fila entra" style="--i:${i}">
@@ -426,6 +428,33 @@ function detalleProducto(p) {
     <div class="dato"><span>Mínimo</span><b>${cant(p.minimo)}</b></div>
     ${esAdmin() ? `<div class="dato"><span>Costo</span><b>${q(costo)}</b></div><div class="dato"><span>Ganancia por unidad</span><b style="color:var(--verde)">${q(precio - costo)} · ${pct(margenDe(costo, precio))}</b></div>` : ""}
     ${p.proveedor ? `<div class="dato"><span>Proveedor</span><b>${esc(p.proveedor)}</b></div>` : ""}`);
+}
+
+function listaVentasPorDia(todas) {
+  const clave = d => d ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` : "";
+  const grupos = [];
+  todas.forEach(x => { const k = clave(x.fecha); let g = grupos.find(g => g.k === k); if (!g) grupos.push(g = { k, f: x.fecha, l: [] }); g.l.push(x); });
+  const hoy = new Date(), ayer = new Date(Date.now() - 864e5);
+  const titulo = d => { if (!d) return "SIN FECHA";
+    const f = d.toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "").toUpperCase();
+    return clave(d) === clave(hoy) ? `HOY · ${f}` : clave(d) === clave(ayer) ? `AYER · ${f}` : f; };
+  let i = 0;
+  return grupos.map(g => {
+    const orden = [...g.l].sort((a, b) => a.fecha - b.fecha);
+    const tot = g.l.filter(x => !x.anulada).reduce((a, x) => a + x.total, 0);
+    return `<div class="dia-ventas"><span>${titulo(g.f)}</span><span>${q(tot)}</span></div><div class="filas">${g.l.map(x => {
+      const n = orden.indexOf(x) + 1, [e, c] = x.anulada ? ["⛔", "var(--rojo)"] : (PAGO[x.formaPago] || ["🧾", "var(--real)"]);
+      const prods = x.items.reduce((a, it) => a + (Number(it.cantidad) || 0), 0);
+      return `<div class="venta-card entra" style="--i:${Math.min(i++, 14)}" data-id="${x.id}" data-n="${n}">
+        <div class="venta-fila"><span class="ico grande" style="--c:${c}">${e}</span>
+          <div class="tx"><b>Venta #${n}</b><small>${fHora(x.fecha).split(" ").pop()} · ${cant(prods)} producto${prods === 1 ? "" : "s"} · ${esc(x.usuarioNombre)}</small></div>
+          <div class="der"><b style="${x.anulada ? "color:var(--suave);text-decoration:line-through" : ""}">${q(x.total)}</b><small style="color:${x.anulada ? "var(--rojo)" : "var(--suave)"}">${x.anulada ? "Anulada" : esc(x.formaPago || "—")}</small></div>
+          <span class="flecha">▼</span></div>
+        <div class="venta-det">${x.items.map(it => `<div class="venta-it"><span><span class="cant">${cant(it.cantidad)}</span>${esc(it.nombre)}</span><b>${q((Number(it.cantidad) || 0) * (Number(it.precio) || 0))}</b></div>`).join("")}
+          <div class="venta-pie"><span>Vendió: ${esc(x.usuarioNombre)}</span>${esAdmin() ? `<span>Ganancia: ${q(x.total - x.costoTotal)}</span>` : ""}</div>
+          <div class="venta-btns"><button class="btn-lin" data-ver>Ver detalle</button><button class="btn-lin" data-pdf>Comprobante PDF</button></div></div></div>`;
+    }).join("")}</div>`;
+  }).join("");
 }
 
 function detalleVenta(x) {
@@ -845,6 +874,47 @@ async function pdfOrden(o) {
     d.text("Centro de Servicios Liam · ¡Gracias por su preferencia!", M, H - 11); d.text("Servicios preventivos express", W - M, H - 11, { align: "right" });
   }
   d.save(`Orden_${o.num}_${(o.placa || "").replace(/[^A-Za-z0-9]/g, "")}.pdf`);
+  aviso("PDF descargado");
+}
+
+async function pdfVenta(x, n) {
+  if (!x) return;
+  aviso("Generando PDF…");
+  const { jsPDF } = window.jspdf;
+  const d = new jsPDF({ unit: "pt", format: "letter" }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), M = 34;
+  const logo = await logoData();
+  const prop = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im.width / im.height); im.onerror = () => ok(1.57); im.src = logo; });
+  const NAV = [11, 31, 58], AZUL = [30, 58, 95], LINEA = [47, 125, 246], CLARO = [243, 244, 246], TXT = [20, 21, 24], SUAVE = [107, 114, 128];
+  d.setFillColor(...NAV); d.rect(0, 0, W, 80, "F"); d.setFillColor(...LINEA); d.rect(0, 80, W, 3, "F");
+  const lh = 62, lw = lh * prop; d.addImage(logo, "PNG", M - 4, 9, lw, lh);
+  d.setTextColor(255, 255, 255); d.setFont("helvetica", "bold"); d.setFontSize(12.5); d.text("CENTRO DE SERVICIOS LIAM", M + lw + 6, 38);
+  d.setFont("helvetica", "normal"); d.setFontSize(8); d.setTextColor(175, 195, 227); d.text("Aceitera · Taller · Carwash", M + lw + 6, 53);
+  d.setFont("helvetica", "bold"); d.setFontSize(12.5); d.setTextColor(255, 255, 255); d.text("COMPROBANTE DE VENTA", W - M, 38, { align: "right" });
+  d.setFont("helvetica", "normal"); d.setFontSize(8.5); d.setTextColor(175, 195, 227); d.text(`Venta #${n} · ${fHora(x.fecha)}`, W - M, 53, { align: "right" });
+  let y = 108; const bw = (W - 2 * M) / 2;
+  d.setFillColor(...CLARO); d.roundedRect(M, y, W - 2 * M, 46, 10, 10, "F");
+  [["FECHA", fHora(x.fecha)], ["FORMA DE PAGO", x.formaPago || "—"]].forEach(([t, v], i) => {
+    d.setFont("helvetica", "bold"); d.setFontSize(7.5); d.setTextColor(...SUAVE); d.text(t, M + 12 + i * bw, y + 17);
+    d.setFontSize(10.5); d.setTextColor(...TXT); d.text(String(v), M + 12 + i * bw, y + 33);
+  });
+  y += 68;
+  d.autoTable({ theme: "plain", startY: y, margin: { left: M, right: M }, styles: { fontSize: 9.5, textColor: TXT, cellPadding: 6, lineColor: [238, 240, 243], lineWidth: { bottom: 0.6 } },
+    headStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold" }, head: [["Producto", "Cant.", "P. unit.", "Subtotal"]],
+    columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
+    body: x.items.map(i => [i.nombre, cant(Number(i.cantidad) || 0), q(Number(i.precio) || 0), q((Number(i.cantidad) || 0) * (Number(i.precio) || 0))]),
+    didParseCell: c => { if (c.section === "head" && c.column.index > 0) c.cell.styles.halign = "right"; } });
+  y = d.lastAutoTable.finalY + 18;
+  if (y > H - 110) { d.addPage(); y = 50; }
+  d.setFont("helvetica", "bold"); d.setFontSize(20); const tw = Math.max(150, d.getTextWidth(q(x.total)) + 36);
+  d.setFillColor(...AZUL); d.roundedRect(W - M - tw, y, tw, 52, 12, 12, "F");
+  d.setFontSize(8.5); d.setTextColor(209, 213, 219); d.text("TOTAL", W - M - 16, y + 17, { align: "right" });
+  d.setFontSize(20); d.setTextColor(255, 255, 255); d.text(q(x.total), W - M - 16, y + 41, { align: "right" });
+  if (x.anulada) { d.setTextColor(215, 25, 31); d.setFontSize(90); d.setGState(new d.GState({ opacity: 0.18 })); d.text("ANULADA", W / 2, H / 2, { align: "center", angle: 28 }); d.setGState(new d.GState({ opacity: 1 })); }
+  for (let i = 1; i <= d.getNumberOfPages(); i++) {
+    d.setPage(i); d.setFillColor(...AZUL); d.rect(0, H - 30, W, 30, "F");
+    d.setFont("helvetica", "normal"); d.setFontSize(8.5); d.setTextColor(229, 231, 235); d.text("Centro de Servicios Liam · ¡Gracias por su compra!", M, H - 11);
+  }
+  d.save(`Comprobante_venta_${n}.pdf`);
   aviso("PDF descargado");
 }
 
