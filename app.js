@@ -71,7 +71,20 @@ const MODULOS = [
   { id: "vendedores", sec: "ADMINISTRACIÓN", t: "Ventas por vendedor", e: "👤", c: "oro", admin: true, sub: "Quién vendió y cuánto" },
   { id: "proveedores", sec: "ADMINISTRACIÓN", t: "Proveedores", e: "🏪", c: "teal", admin: true, sub: "Contactos y qué surten" },
   { id: "usuarios", sec: "ADMINISTRACIÓN", t: "Usuarios", e: "👥", c: "vio", admin: true, sub: "Quién usa la app y con qué rol" },
+  // Taller
+  { id: "t_ordenes", area: "taller", sec: "TALLER", t: "Órdenes del taller", e: "📋", c: "real", sub: "Toque una orden para ver el detalle" },
+  { id: "t_servicios", area: "taller", sec: "TALLER", t: "Catálogo de servicios", e: "🛠️", c: "teal", sub: "Precios por defecto de cada servicio" },
+  { id: "t_reportes", area: "taller", sec: "TALLER", t: "Reportes del taller", e: "📊", c: "real", admin: true, sub: "Elija el reporte, el periodo y el formato" },
+  // Carwash
+  { id: "c_inventario", area: "carwash", sec: "CARWASH", t: "Inventario del carwash", e: "📦", c: "teal", sub: "Insumos aparte de la aceitera" },
+  { id: "c_movimientos", area: "carwash", sec: "CARWASH", t: "Movimientos", e: "🧾", c: "real", sub: "Entradas y uso de insumos" },
+  { id: "c_bajos", area: "carwash", sec: "CARWASH", t: "Bajo el mínimo", e: "⚠️", c: "rojo", sub: "Insumos que hay que comprar" },
+  { id: "c_reportes", area: "carwash", sec: "CARWASH", t: "Reportes del carwash", e: "📊", c: "real", admin: true, sub: "Elija el reporte, el periodo y el formato" },
+  { id: "vista_informe", area: "oculto", t: "Reporte", e: "📊", c: "real", sub: "" },
 ];
+const AREAS = [["aceitera", "🏪", "Aceitera"], ["taller", "🔧", "Taller"], ["carwash", "💧", "Carwash"]];
+let areaActual = (() => { try { return localStorage.getItem("liam_area") || "aceitera"; } catch { return "aceitera"; } })();
+const areaDe = m => m.area || "aceitera";
 const esAdmin = () => yo && ["master", "admin", "soporte"].includes(yo.rol);
 
 // ---------------- Tema ----------------
@@ -130,19 +143,23 @@ onAuthStateChanged(auth, async u => {
     if (["precios", "inventario"].includes(actual)) mostrar(actual, true);
   });
   quitarCarga();
-  mostrar("inicio");
+  mostrar(areaActual === "aceitera" ? "inicio" : MODULOS.find(m => areaDe(m) === areaActual).id);
 });
 function quitarCarga() { setTimeout(() => $("#carga").classList.add("fuera"), 500); }
 
 // ---------------- Menú ----------------
 function armarMenu() {
-  let html = "", sec = "";
-  MODULOS.filter(m => !m.admin || esAdmin()).forEach(m => {
+  let html = `<div class="sec-menu">ÁREA</div><div class="areas-seg">${AREAS.map(([k, e, t]) => `<button data-area="${k}" class="${k === areaActual ? "on" : ""}"><span>${e}</span>${t}</button>`).join("")}</div>`, sec = "";
+  MODULOS.filter(m => (!m.admin || esAdmin()) && areaDe(m) === areaActual).forEach(m => {
     if (m.sec !== sec) { sec = m.sec; html += `<div class="sec-menu">${sec}</div>`; }
     html += `<button class="item-menu" data-id="${m.id}"><span class="ico" style="--c:var(--${m.c})">${m.e}</span><span>${m.t}</span></button>`;
   });
   $("#nav").innerHTML = html;
   $("#nav").querySelectorAll(".item-menu").forEach(b => b.onclick = () => { mostrar(b.dataset.id); cerrarMenu(); });
+  $("#nav").querySelectorAll("[data-area]").forEach(b => b.onclick = () => {
+    areaActual = b.dataset.area; try { localStorage.setItem("liam_area", areaActual); } catch {}
+    armarMenu(); mostrar(MODULOS.find(m => areaDe(m) === areaActual && (!m.admin || esAdmin())).id);
+  });
 }
 $("#btnMenu").onclick = () => { $("#menu").classList.add("abierto"); $("#velo").classList.add("ver"); };
 $("#velo").onclick = cerrarMenu;
@@ -153,11 +170,12 @@ function limpiar() { quitarVista.forEach(f => f()); quitarVista = []; graficas.f
 function mostrar(id, refresco = false) {
   const m = MODULOS.find(x => x.id === id) || MODULOS[0];
   if (m.admin && !esAdmin()) return mostrar("inicio");
+  if (areaDe(m) !== "oculto" && areaDe(m) !== areaActual) { areaActual = areaDe(m); try { localStorage.setItem("liam_area", areaActual); } catch {} armarMenu(); }
   if (!refresco || id !== actual) limpiar();
   actual = m.id;
   document.querySelectorAll(".item-menu[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === m.id));
   $("#titulo").textContent = m.t; $("#subtitulo").textContent = m.sub;
-  document.querySelector(".vivo").style.visibility = ["inicio", "precios", "inventario"].includes(m.id) ? "visible" : "hidden";
+  document.querySelector(".vivo").style.visibility = ["inicio", "precios", "inventario", "t_ordenes", "c_inventario", "c_bajos"].includes(m.id) ? "visible" : "hidden";
   $("#tituloIco").textContent = m.e; $("#tituloIco").style.setProperty("--c", `var(--${m.c})`);
   const v = $("#vista");
   if (!refresco) { v.style.animation = "none"; v.offsetHeight; v.style.animation = ""; window.scrollTo({ top: 0, behavior: "smooth" }); }
@@ -464,6 +482,7 @@ const TIPOS = {
 
 async function informe(tipo, p) {
   const T = TIPOS[tipo], R = (e, v) => ({ e, v });
+  if (T.area) return informeArea(tipo, p);
   if (tipo === "inventario") {
     const N = x => Math.max(0, Number(x.existencia) || 0);
     const l = [...productos].sort((a, b) => (a.categoria || "").localeCompare(b.categoria || "") || (a.nombre || "").localeCompare(b.nombre || ""));
@@ -656,7 +675,7 @@ async function hacerPdf(inf) {
 // ---------------- Centro de reportes ----------------
 VISTAS.reportes = v => {
   v.innerHTML = `<p style="color:var(--suave);font-size:13.5px;margin-bottom:14px">Elija el reporte que necesita</p>
-    <div class="grid g3">${Object.entries(TIPOS).map(([k, t], i) => `<button class="tarjeta mueve entra" style="--i:${i};text-align:left" data-rep="${k}">
+    <div class="grid g3">${Object.entries(TIPOS).filter(([, t]) => !t.area).map(([k, t], i) => `<button class="tarjeta mueve entra" style="--i:${i};text-align:left" data-rep="${k}">
       <span class="ico grande" style="--c:var(--${t.c})">${t.e}</span><h3 style="font-size:16px;margin-top:12px">${t.t.replace("Reporte de ", "").replace(/^./, c => c.toUpperCase())}</h3>
       <small style="color:var(--suave);font-size:12.5px">${t.d}</small></button>`).join("")}</div>`;
   v.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => elegirReporte(b.dataset.rep));
@@ -684,4 +703,251 @@ function elegirReporte(tipo) {
     if (formato === "app") mostrar(T.ver);
     else descargar(tipo, formato, periodoActual);
   };
+}
+
+// ================= Áreas: Taller y Carwash (solo consulta) =================
+Object.assign(TIPOS, {
+  t_ordenes: { area: "taller", t: "Órdenes del taller", e: "🔧", c: "real", d: "Cada orden con vehículo, cliente y total", ver: "vista_informe" },
+  t_servicios: { area: "taller", t: "Servicios realizados", e: "🛠️", c: "teal", d: "Cada servicio con su orden y resumen", ver: "vista_informe" },
+  t_repuestos: { area: "taller", t: "Repuestos usados", e: "🛢️", c: "oro", d: "Repuestos de la aceitera usados en el taller", ver: "vista_informe" },
+  c_inventario: { area: "carwash", t: "Inventario del carwash", e: "🧴", c: "teal", d: "Existencias y bajo el mínimo", ver: "c_inventario", sinPeriodo: true },
+  c_movimientos: { area: "carwash", t: "Entradas y salidas", e: "🧾", c: "verde", d: "Insumos que entraron y se usaron", ver: "vista_informe" },
+});
+let tipoVista = null;
+
+const ordenDe = d => {
+  const x = d.data();
+  const vehiculo = [x.marca, x.modelo, x.anio].filter(Boolean).join(" ") || x.vehiculo || "";
+  return { id: d.id, ...x, vehiculoTexto: vehiculo, fecha: x.fecha?.toDate?.() || null, total: Number(x.total) || 0,
+    totalServicios: Number(x.totalServicios) || 0, totalRepuestos: Number(x.totalRepuestos) || 0,
+    servicios: x.servicios || [], repuestos: x.repuestos || [], num: String(x.numero || 0).padStart(4, "0"), estado: x.estado || "abierta" };
+};
+const ESTADOS = { abierta: ["Abierta", "real"], entregada: ["Entregada", "verde"], anulada: ["Anulada", "rojo"] };
+const pillEstado = e => { const [t, c] = ESTADOS[e] || ESTADOS.abierta; return `<span class="pill" style="--c:var(--${c})">${t}</span>`; };
+const qOrdenes = (desde, hasta) => query(collection(db, "ordenes"), where("fecha", ">=", Timestamp.fromDate(desde)), where("fecha", "<", Timestamp.fromDate(hasta)));
+const insumoDe = d => { const x = d.data(); const e = Number(x.existencia) || 0, m = Number(x.minimo) || 0; return { id: d.id, ...x, existencia: e, minimo: m, bajo: e <= m, agotado: e <= 0 }; };
+const emojiInsumo = n => { n = (n || "").toLowerCase();
+  return /espuma|jab/.test(n) ? "🫧" : /cera|brill|pulid/.test(n) ? "✨" : /llanta|neum/.test(n) ? "🛞" : /toalla|microfibra|trapo|esponja/.test(n) ? "🧽"
+    : /aroma|ambient/.test(n) ? "🌲" : /desengras|limpia/.test(n) ? "🧼" : /guante/.test(n) ? "🧤" : "🧴"; };
+const etqExist = i => i.agotado ? `<span class="pill" style="--c:var(--rojo)">Agotado</span>` : i.bajo ? `<span class="pill" style="--c:var(--rojo)">Quedan ${cant(i.existencia)}</span>` : `<span class="pill" style="--c:var(--verde)">Hay ${cant(i.existencia)}</span>`;
+
+// ---------- Taller: órdenes ----------
+VISTAS.t_ordenes = v => {
+  let filtro = v.dataset.f || "abiertas";
+  const F = [["abiertas", "Abiertas"], ["hoy", "Hoy"], ["7", "7 días"], ["mes", "Este mes"], ["mespasado", "Mes pasado"]];
+  v.innerHTML = `<div class="chips" id="fOrd">${F.map(([k, t]) => `<button class="chip ${k === filtro ? "on" : ""}" data-k="${k}">${t}</button>`).join("")}</div>
+    <label class="buscar"><span>🔍</span><input id="bOrd" placeholder="Buscar placa, cliente o número…"></label><div id="resOrd">${esqueleto(5)}</div>`;
+  let lista = [];
+  const pintar = () => {
+    const t = $("#bOrd").value.trim().toLowerCase();
+    const l = lista.filter(o => !t || [o.placa, o.cliente, o.num, o.vehiculoTexto].some(x => (x || "").toLowerCase().includes(t)));
+    const val = l.filter(o => o.estado !== "anulada");
+    const T = val.reduce((a, o) => a + o.total, 0), S = val.reduce((a, o) => a + o.totalServicios, 0), Rp = val.reduce((a, o) => a + o.totalRepuestos, 0);
+    $("#resOrd").innerHTML = `<div class="grid g4">${kpi(0, "📋", "real", "Órdenes", { n: l.length, f: "n" })}${kpi(1, "🔧", "teal", "Servicios", { n: S, f: "q" })}
+      ${kpi(2, "🛢️", "oro", "Repuestos", { n: Rp, f: "q" })}${kpi(3, "💵", "verde", "Total", { n: T, f: "q" })}</div>` +
+      (l.length ? tabla([{ t: "No." }, { t: "Fecha" }, { t: "Placa" }, { t: "Vehículo" }, { t: "Cliente" }, { t: "Total", n: 1 }, { t: "Estado" }],
+        l.map(o => [`<b data-o="${o.id}">#${o.num}</b>`, fHora(o.fecha), `<b>${esc(o.placa)}</b>`, esc(o.vehiculoTexto), esc(o.cliente || ""), q(o.total), pillEstado(o.estado)]))
+        : vacio("🔧", filtro === "abiertas" ? "No hay órdenes abiertas" : "No hay órdenes en este periodo"));
+    $("#resOrd").querySelectorAll("tbody tr").forEach((tr, i) => { tr.style.cursor = "pointer"; tr.onclick = () => detalleOrden(l[i]); });
+    contar($("#resOrd"));
+  };
+  const cargar = () => {
+    limpiar();
+    const q0 = filtro === "abiertas" ? query(collection(db, "ordenes"), where("estado", "==", "abierta")) : (() => { const p = periodo(filtro); return qOrdenes(p.desde, p.hasta); })();
+    quitarVista.push(onSnapshot(q0, s => { lista = s.docs.map(ordenDe).sort((a, b) => b.fecha - a.fecha); pintar(); },
+      () => { $("#resOrd").innerHTML = vacio("⚠️", "No se pudieron cargar las órdenes"); }));
+  };
+  v.querySelectorAll("#fOrd .chip").forEach(b => b.onclick = () => { filtro = v.dataset.f = b.dataset.k; v.querySelectorAll("#fOrd .chip").forEach(x => x.classList.toggle("on", x === b)); cargar(); });
+  $("#bOrd").oninput = pintar;
+  cargar();
+};
+
+function detalleOrden(o) {
+  const fila = (a, b, c = "") => `<div class="dato"><span>${a}</span><b style="${c}">${b}</b></div>`;
+  ventana(`<div class="modal-cab"><span class="ico grande" style="--c:var(--real)">🔧</span><div><h3>Orden #${o.num} · ${esc(o.placa)}</h3><small>${ESTADOS[o.estado]?.[0] || "Abierta"} · ${fHora(o.fecha)} · ${esc(o.usuarioNombre || "")}</small></div></div>
+    <div class="dato"><span>Vehículo</span><b>${esc(o.vehiculoTexto || "—")}</b></div>
+    ${o.cliente ? fila("Cliente", esc(o.cliente) + (o.telefono ? ` · Tel. ${esc(o.telefono)}` : "")) : ""}
+    ${o.km ? fila("Kilometraje", esc(o.km) + (o.proximoKm ? ` · próximo ${esc(o.proximoKm)} km` : "")) : ""}
+    <div class="seccion" style="margin-top:10px">SERVICIOS</div>
+    ${o.servicios.map(x => fila(esc(x.nombre), x.gratis ? "Gratis" : q(Number(x.precio) || 0), x.gratis ? "color:var(--verde)" : "")).join("") || `<small style="color:var(--suave)">Sin servicios</small>`}
+    ${o.repuestos.length ? `<div class="seccion" style="margin-top:10px">REPUESTOS</div>${o.repuestos.map(r => fila(`${cant(Number(r.cantidad) || 0)} × ${esc(r.nombre)}`, q((Number(r.cantidad) || 0) * (Number(r.precio) || 0)))).join("")}` : ""}
+    <div class="dato total"><span>Total</span><b>${q(o.total)}</b></div>
+    ${o.observaciones ? `<div class="pill" style="display:block;padding:10px 12px;border-radius:12px;font-size:12.5px;margin-top:8px"><b>Observaciones:</b> ${esc(o.observaciones)}</div>` : ""}
+    <button class="boton" id="pdfOrden" style="margin-top:14px">📄 PDF para el cliente</button>`);
+  $("#pdfOrden").onclick = () => pdfOrden(o).catch(e => { console.error(e); aviso("No se pudo generar el PDF"); });
+}
+
+async function pdfOrden(o) {
+  aviso("Generando PDF…");
+  const { jsPDF } = window.jspdf;
+  const d = new jsPDF({ unit: "pt", format: "letter" }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), M = 34;
+  const logo = await logoData();
+  const prop = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im.width / im.height); im.onerror = () => ok(1.57); im.src = logo; });
+  const NAV = [11, 31, 58], AZUL = [30, 58, 95], LINEA = [47, 125, 246], CLARO = [243, 244, 246], TXT = [20, 21, 24], SUAVE = [107, 114, 128];
+  d.setFillColor(...NAV); d.rect(0, 0, W, 112, "F"); d.setFillColor(...LINEA); d.rect(0, 112, W, 3, "F");
+  const lh = 84, lw = lh * prop; d.addImage(logo, "PNG", M - 6, 14, lw, lh);
+  const x = M + lw + 6;
+  d.setTextColor(255, 255, 255); d.setFont("helvetica", "bold"); d.setFontSize(15); d.text("CENTRO DE", x, 46); d.text("SERVICIOS LIAM", x, 64);
+  d.setFont("helvetica", "normal"); d.setFontSize(8); d.setTextColor(175, 195, 227); d.text("Servicios preventivos express", x, 80); d.text("Aceitera · Taller · Carwash", x, 91);
+  d.setFont("helvetica", "bold"); d.setFontSize(15); d.setTextColor(255, 255, 255); d.text("ORDEN DE SERVICIO", W - M, 54, { align: "right" });
+  d.setFontSize(10.5); d.setTextColor(175, 195, 227); d.text(`No. ${o.num} · ${o.fecha ? fCorta(o.fecha) : ""}`, W - M, 72, { align: "right" });
+  let y = 136; const bw = (W - 2 * M - 10) / 2;
+  [["CLIENTE", o.cliente || "—", o.telefono ? `Tel. ${o.telefono}` : ""], ["VEHÍCULO", [o.vehiculoTexto, o.placa].filter(Boolean).join(" · "),
+    [o.km ? `Kilometraje: ${o.km}` : "", o.proximoKm ? `Próximo servicio: ${o.proximoKm} km` : ""].filter(Boolean).join(" · ")]].forEach(([t, a, b], i) => {
+    const bx = M + i * (bw + 10);
+    d.setFillColor(...CLARO); d.roundedRect(bx, y, bw, 62, 10, 10, "F");
+    d.setFont("helvetica", "bold"); d.setFontSize(7.5); d.setTextColor(...SUAVE); d.text(t, bx + 12, y + 16);
+    d.setFontSize(11); d.setTextColor(...TXT); d.text(d.splitTextToSize(a, bw - 24)[0], bx + 12, y + 32);
+    d.setFont("helvetica", "normal"); d.setFontSize(9); d.text(d.splitTextToSize(b, bw - 24)[0] || "", bx + 12, y + 47);
+  });
+  y += 84;
+  const estilo = { theme: "plain", styles: { fontSize: 9.5, textColor: TXT, cellPadding: 6, lineColor: [238, 240, 243], lineWidth: { bottom: 0.6 } },
+    headStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold" }, margin: { left: M, right: M } };
+  if (o.servicios.length) {
+    d.setFont("helvetica", "bold"); d.setFontSize(8.5); d.setTextColor(...SUAVE); d.text("SERVICIOS REALIZADOS", M, y); y += 6;
+    d.autoTable({ ...estilo, startY: y, head: [["Servicio", "Precio"]], columnStyles: { 1: { halign: "right" } },
+      body: o.servicios.map(s => [s.gratis && s.nota ? `${s.nombre} (${s.nota})` : s.nombre, s.gratis ? "Gratis" : q(Number(s.precio) || 0)]),
+      didParseCell: c => { if (c.section === "head" && c.column.index === 1) c.cell.styles.halign = "right"; if (c.section === "body" && c.cell.raw === "Gratis") c.cell.styles.textColor = [21, 128, 61]; } });
+    y = d.lastAutoTable.finalY + 18;
+  }
+  if (o.repuestos.length) {
+    d.setFont("helvetica", "bold"); d.setFontSize(8.5); d.setTextColor(...SUAVE); d.text("REPUESTOS Y LUBRICANTES", M, y); y += 6;
+    d.autoTable({ ...estilo, startY: y, head: [["Producto", "Cant.", "P. unit.", "Subtotal"]], columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
+      body: o.repuestos.map(r => [r.nombre, cant(Number(r.cantidad) || 0), q(Number(r.precio) || 0), q((Number(r.cantidad) || 0) * (Number(r.precio) || 0))]),
+      didParseCell: c => { if (c.section === "head" && c.column.index > 0) c.cell.styles.halign = "right"; } });
+    y = d.lastAutoTable.finalY + 18;
+  }
+  if (y > H - 160) { d.addPage(); y = 50; }
+  d.setFont("helvetica", "bold"); d.setFontSize(20); const tw = Math.max(150, d.getTextWidth(q(o.total)) + 36);
+  d.setFillColor(...AZUL); d.roundedRect(W - M - tw, y, tw, 52, 12, 12, "F");
+  d.setFontSize(8.5); d.setTextColor(209, 213, 219); d.text("TOTAL", W - M - 16, y + 17, { align: "right" });
+  d.setFontSize(20); d.setTextColor(255, 255, 255); d.text(q(o.total), W - M - 16, y + 41, { align: "right" });
+  y += 70;
+  if (o.observaciones) {
+    const ls = d.splitTextToSize("Observaciones: " + o.observaciones, W - 2 * M - 26); const alto = 18 + ls.length * 13;
+    d.setFillColor(...CLARO); d.roundedRect(M, y, W - 2 * M, alto, 10, 10, "F");
+    d.setFont("helvetica", "normal"); d.setFontSize(9.5); d.setTextColor(75, 85, 99); d.text(ls, M + 13, y + 16);
+  }
+  const n = d.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    d.setPage(i); d.setFillColor(...AZUL); d.rect(0, H - 30, W, 30, "F");
+    d.setFont("helvetica", "normal"); d.setFontSize(8.5); d.setTextColor(229, 231, 235);
+    d.text("Centro de Servicios Liam · ¡Gracias por su preferencia!", M, H - 11); d.text("Servicios preventivos express", W - M, H - 11, { align: "right" });
+  }
+  d.save(`Orden_${o.num}_${(o.placa || "").replace(/[^A-Za-z0-9]/g, "")}.pdf`);
+  aviso("PDF descargado");
+}
+
+// ---------- Taller: catálogo ----------
+VISTAS.t_servicios = v => {
+  v.innerHTML = esqueleto(5);
+  quitarVista.push(onSnapshot(collection(db, "servicios"), s => {
+    const l = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.activo !== false).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
+    v.innerHTML = `<p style="color:var(--suave);font-size:13px;margin-bottom:12px">Precios por defecto. En cada orden se pueden cambiar. Los servicios se agregan desde la app.</p>` +
+      (l.length ? tabla([{ t: "Servicio" }, { t: "Detalle" }, { t: "Precio", n: 1 }], l.map(x => [`<b>${esc(x.nombre)}</b>`, esc(x.detalle || ""), q(Number(x.precio) || 0)]))
+        : vacio("🛠️", "Todavía no hay servicios en el catálogo"));
+  }));
+};
+
+// ---------- Carwash ----------
+function vistaCarwash(v, soloBajos) {
+  let f = soloBajos ? "bajos" : (v.dataset.f || "todos");
+  v.innerHTML = esqueleto(5);
+  quitarVista.push(onSnapshot(collection(db, "carwash"), s => {
+    const todos = s.docs.map(insumoDe).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
+    const pintar = () => {
+      const l = f === "bajos" ? todos.filter(i => i.bajo) : todos;
+      v.innerHTML = `<div class="grid g3">${kpi(0, "🧴", "teal", "Insumos", { n: todos.length, f: "n" })}${kpi(1, "⚠️", "rojo", "Bajo el mínimo", { n: todos.filter(i => i.bajo).length, f: "n" })}${kpi(2, "⛔", "rojo", "Agotados", { n: todos.filter(i => i.agotado).length, f: "n" })}</div>
+        <div class="tit" style="margin-top:18px">${soloBajos ? "<h3>Insumos para comprar</h3>" : `<div class="chips" style="margin:0">${[["todos", "Todos"], ["bajos", "Bajo el mínimo"]].map(([k, t]) => `<button class="chip ${k === f ? "on" : ""}" data-k="${k}">${t}</button>`).join("")}</div>`}${botonesExportar("c_inventario")}</div>` +
+        (l.length ? tabla([{ t: "Insumo" }, { t: "Unidad" }, { t: "Existencia", n: 1 }, { t: "Mínimo", n: 1 }, { t: "Estado" }],
+          l.map(i => [`${emojiInsumo(i.nombre)} <b>${esc(i.nombre)}</b>`, esc(i.unidad || ""), cant(i.existencia), cant(i.minimo), etqExist(i)]))
+          : vacio(soloBajos || f === "bajos" ? "👍" : "🧴", todos.length ? "Ningún insumo está bajo el mínimo" : "Todavía no hay insumos"));
+      v.querySelectorAll(".chip[data-k]").forEach(b => b.onclick = () => { f = v.dataset.f = b.dataset.k; pintar(); });
+      contar(v);
+    };
+    pintar();
+  }));
+}
+VISTAS.c_inventario = v => vistaCarwash(v, false);
+VISTAS.c_bajos = v => vistaCarwash(v, true);
+
+VISTAS.c_movimientos = v => {
+  v.innerHTML = chipsPeriodo(() => cargar()) + `<div class="tit"><h3></h3>${botonesExportar("c_movimientos")}</div><div id="resMov">${esqueleto(5)}</div>`;
+  const cargar = async () => {
+    const inf = await informe("c_movimientos", periodoActual);
+    $("#resMov").innerHTML = inf.filas.length ? tabla(inf.cols.map(([t, f]) => ({ t, n: f ? 1 : 0 })), inf.filas.map(f => f.map((x, i) => esc(celda(x, inf.cols[i][1])))))
+      : vacio("🧾", "No hay movimientos en este periodo");
+  };
+  cargar();
+};
+
+// ---------- Reportes del taller y del carwash ----------
+function centroArea(v, area) {
+  v.innerHTML = `<p style="color:var(--suave);font-size:13.5px;margin-bottom:14px">Elija el reporte · se ve aquí, en PDF o en Excel</p>
+    <div class="grid g3">${Object.entries(TIPOS).filter(([, t]) => t.area === area).map(([k, t], i) => `<button class="tarjeta mueve entra" style="--i:${i};text-align:left" data-rep="${k}">
+      <span class="ico grande" style="--c:var(--${t.c})">${t.e}</span><h3 style="font-size:16px;margin-top:12px">${t.t}</h3>
+      <small style="color:var(--suave);font-size:12.5px">${t.d}</small></button>`).join("")}</div>`;
+  v.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => { tipoVista = b.dataset.rep; elegirReporte(b.dataset.rep); });
+}
+VISTAS.t_reportes = v => centroArea(v, "taller");
+VISTAS.c_reportes = v => centroArea(v, "carwash");
+
+VISTAS.vista_informe = async v => {
+  const tipo = tipoVista; if (!tipo) return mostrar("inicio");
+  const T = TIPOS[tipo];
+  $("#titulo").textContent = T.t; $("#subtitulo").textContent = T.d; $("#tituloIco").textContent = T.e;
+  v.innerHTML = (T.sinPeriodo ? "" : chipsPeriodo(() => pintar())) + `<div id="resInf">${esqueleto(5)}</div>`;
+  const pintar = async () => {
+    $("#resInf").innerHTML = esqueleto(5);
+    const inf = await informe(tipo, T.sinPeriodo ? null : periodoActual);
+    $("#resInf").innerHTML = `<div class="grid g4">${inf.resumen.slice(0, 4).map((r, i) => `<div class="tarjeta entra kpi" style="--i:${i}"><div><small>${r.e}</small><div class="num">${r.v}</div></div></div>`).join("")}</div>
+      <div class="tit" style="margin-top:18px"><h3>${esc(inf.periodo ? inf.periodo.nombre : "Existencias actuales")}</h3>${botonesExportar(tipo)}</div>` +
+      (inf.filas.length ? tabla(inf.cols.map(([t, f]) => ({ t, n: f ? 1 : 0 })), inf.filas.map(f => f.map((x, i) => esc(celda(x, inf.cols[i][1])))),
+        inf.total ? inf.total.map((x, i) => celda(x, inf.cols[i][1])) : null) : vacio("📊", "No hay datos en este periodo"));
+  };
+  pintar();
+};
+
+async function informeArea(tipo, p) {
+  const T = TIPOS[tipo], R = (e, v) => ({ e, v });
+  if (tipo === "c_inventario") {
+    const l = (await getDocs(collection(db, "carwash"))).docs.map(insumoDe).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
+    return { tipo, titulo: T.t, periodo: null, resumen: [R("Insumos", cant(l.length)), R("Bajo el mínimo", cant(l.filter(i => i.bajo).length)), R("Agotados", cant(l.filter(i => i.agotado).length))],
+      cols: [["Insumo"], ["Unidad"], ["Existencia", "n"], ["Mínimo", "n"], ["Estado"]],
+      filas: l.map(i => [i.nombre || "", i.unidad || "", i.existencia, i.minimo, i.agotado ? "Agotado" : i.bajo ? "Bajo el mínimo" : "Bien"]), total: null };
+  }
+  if (tipo === "c_movimientos") {
+    const s = await getDocs(query(collection(db, "carwash_movs"), where("fecha", ">=", Timestamp.fromDate(p.desde)), where("fecha", "<", Timestamp.fromDate(p.hasta))));
+    const l = s.docs.map(d => ({ ...d.data(), fecha: d.data().fecha?.toDate?.() })).sort((a, b) => a.fecha - b.fecha);
+    const ent = l.filter(m => m.tipo === "entrada").length;
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Movimientos", cant(l.length)), R("Entradas", cant(ent)), R("Salidas / uso", cant(l.length - ent))],
+      cols: [["Fecha"], ["Insumo"], ["Tipo"], ["Cantidad", "n"], ["Unidad"], ["Nota"], ["Registró"]],
+      filas: l.map(m => [fHora(m.fecha), m.nombre || "", m.tipo === "entrada" ? "Entrada" : "Salida / uso", Number(m.cantidad) || 0, m.unidad || "", m.nota || "", m.usuario || ""]), total: null };
+  }
+  const ords = (await getDocs(qOrdenes(p.desde, p.hasta))).docs.map(ordenDe).filter(o => o.estado !== "anulada").sort((a, b) => a.fecha - b.fecha);
+  if (tipo === "t_ordenes") {
+    const T1 = ords.reduce((a, o) => a + o.total, 0), S = ords.reduce((a, o) => a + o.totalServicios, 0), Rp = ords.reduce((a, o) => a + o.totalRepuestos, 0);
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Órdenes", cant(ords.length)), R("Servicios", q(S)), R("Repuestos", q(Rp)), R("Total", q(T1)), R("Promedio por orden", q(ords.length ? T1 / ords.length : 0))],
+      cols: [["No."], ["Fecha"], ["Placa"], ["Vehículo"], ["Cliente"], ["Servicios", "q"], ["Repuestos", "q"], ["Total", "q"], ["Estado"]],
+      filas: ords.map(o => ["#" + o.num, fHora(o.fecha), o.placa || "", o.vehiculoTexto, o.cliente || "", o.totalServicios, o.totalRepuestos, o.total, ESTADOS[o.estado]?.[0] || "Abierta"]),
+      total: ["TOTAL", "", "", "", "", S, Rp, T1, ""] };
+  }
+  if (tipo === "t_servicios") {
+    const filas = [], g = {};
+    ords.forEach(o => o.servicios.forEach(x => {
+      const cobro = x.gratis ? 0 : Number(x.precio) || 0, a = g[x.nombre] ||= { v: 0, gr: 0, t: 0 }; a.v++; if (x.gratis) a.gr++; a.t += cobro;
+      filas.push([x.nombre || "", fCorta(o.fecha), "#" + o.num, o.placa || "", o.vehiculoTexto, o.cliente || "", x.gratis ? "Gratis" : cobro]);
+    }));
+    const orden = Object.entries(g).sort((a, b) => b[1].t - a[1].t), pos = Object.fromEntries(orden.map(([k], i) => [k, i]));
+    filas.sort((a, b) => pos[a[0]] - pos[b[0]]);
+    const tot = orden.reduce((a, [, x]) => a + x.t, 0);
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Servicios hechos", cant(filas.length)), R("Gratis", cant(orden.reduce((a, [, x]) => a + x.gr, 0))), R("Total cobrado", q(tot)), R("Más hecho", orden.sort((a, b) => b[1].v - a[1].v)[0]?.[0] || "—")],
+      cols: [["Servicio"], ["Fecha"], ["Orden"], ["Placa"], ["Vehículo"], ["Cliente"], ["Precio", "q"]], filas, total: ["TOTAL", "", "", "", "", "", tot] };
+  }
+  const g = {};
+  ords.forEach(o => o.repuestos.forEach(r => { const a = g[r.nombre] ||= { c: 0, t: 0, k: 0 }; const c = Number(r.cantidad) || 0; a.c += c; a.t += c * (Number(r.precio) || 0); a.k += c * (Number(r.costo) || 0); }));
+  const f = Object.entries(g).sort((a, b) => b[1].t - a[1].t), V = f.reduce((a, [, x]) => a + x.t, 0), K = f.reduce((a, [, x]) => a + x.k, 0);
+  return { tipo, titulo: T.t, periodo: p, resumen: [R("Productos distintos", cant(f.length)), R("Unidades usadas", cant(f.reduce((a, [, x]) => a + x.c, 0))), R("Cobrado al cliente", q(V)), R("Ganancia", q(V - K))],
+    cols: [["Producto"], ["Cantidad", "n"], ["Cobrado", "q"], ["Costo", "q"], ["Ganancia", "q"]],
+    filas: f.map(([n, x]) => [n, x.c, x.t, x.k, x.t - x.k]), total: ["TOTAL", f.reduce((a, [, x]) => a + x.c, 0), V, K, V - K] };
 }
