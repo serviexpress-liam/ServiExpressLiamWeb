@@ -24,7 +24,7 @@ const fHora = d => d ? `${fCorta(d)} ${dos(d.getHours())}:${dos(d.getMinutes())}
 const margenDe = (costo, precio) => precio > 0 && costo > 0 ? (precio - costo) / precio * 100 : 0;
 const ROLES = { soporte: "Soporte técnico", master: "Dueño (máster)", admin: "Administrador", empleado: "Empleado" };
 const COLORES = ["var(--real)", "var(--oro)", "var(--rojo)", "var(--teal)", "var(--vio)", "var(--verde)"];
-const HEX = { real: "#4B5563", oro: "#D9A441", rojo: "#D7191F", teal: "#0E7490", vio: "#7C3AED", verde: "#15803D", cielo: "#9CA3AF" };
+const HEX = { real: "#1E3A5F", oro: "#D9A441", rojo: "#D7191F", teal: "#0E7490", vio: "#7C3AED", verde: "#15803D", cielo: "#9CA3AF" };
 const colorDe = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORES[h % COLORES.length]; };
 const iniciales = p => (p.categoria || p.nombre || "?").trim().slice(0, 2).toUpperCase();
 const PAGO = { "Efectivo": ["💵", "var(--verde)"], "Tarjeta": ["💳", "var(--real)"], "Transferencia": ["🔁", "var(--vio)"], "Crédito": ["🤝", "var(--oro)"] };
@@ -538,12 +538,12 @@ function hacerExcel(inf) {
   const borde = { bottom: { style: "thin", color: { rgb: "E5E7EB" } } };
   const st = (ref, s) => { if (!ws[ref]) ws[ref] = { t: "s", v: "" }; ws[ref].s = s; };
   for (let c = 0; c < n; c++) {
-    st(XLSX.utils.encode_cell({ r: 0, c }), { font: { bold: true, sz: 16, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "2E333A" } }, alignment: { vertical: "center" } });
-    st(XLSX.utils.encode_cell({ r: 1, c }), { font: { sz: 11, color: { rgb: "D1D5DB" } }, fill: { fgColor: { rgb: "2E333A" } }, alignment: { vertical: "center" }, border: { bottom: { style: "medium", color: { rgb: "C8161D" } } } });
+    st(XLSX.utils.encode_cell({ r: 0, c }), { font: { bold: true, sz: 16, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "0B1F3A" } }, alignment: { vertical: "center" } });
+    st(XLSX.utils.encode_cell({ r: 1, c }), { font: { sz: 11, color: { rgb: "AFC3E3" } }, fill: { fgColor: { rgb: "0B1F3A" } }, alignment: { vertical: "center" }, border: { bottom: { style: "medium", color: { rgb: "2F7DF6" } } } });
     st(XLSX.utils.encode_cell({ r: 2, c }), { font: { sz: 9, color: { rgb: "6B7280" } } });
     st(XLSX.utils.encode_cell({ r: 3, c }), { font: { sz: 9, color: { rgb: "6B7280" } }, fill: { fgColor: { rgb: "F3F4F6" } } });
     st(XLSX.utils.encode_cell({ r: 4, c }), { font: { bold: true, sz: 12, color: { rgb: "141518" } }, fill: { fgColor: { rgb: "F3F4F6" } } });
-    st(XLSX.utils.encode_cell({ r: 6, c }), { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "2E333A" } }, alignment: { horizontal: inf.cols[c][1] ? "right" : "left" } });
+    st(XLSX.utils.encode_cell({ r: 6, c }), { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "1E3A5F" } }, alignment: { horizontal: inf.cols[c][1] ? "right" : "left" } });
   }
   for (let r = 7; r < aoa.length; r++) {
     const total = inf.total && r === aoa.length - 1;
@@ -573,11 +573,11 @@ async function hacerPdf(inf) {
   const d = new jsPDF({ orientation: inf.cols.length > 6 ? "landscape" : "portrait", unit: "pt", format: "letter" });
   const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), M = 36;
   const logo = await logoData();
-  const MARINO = [20, 21, 24], REAL = [20, 21, 24], VINO = [46, 51, 58], ROSA = [201, 205, 211], ACERO = [46, 51, 58], ROJO = [200, 22, 29];
+  const MARINO = [20, 21, 24], REAL = [20, 21, 24], VINO = [11, 31, 58], ROSA = [175, 195, 227], ACERO = [30, 58, 95], ROJO = [47, 125, 246];
   const filtros = textoFiltros(inf);
   const prop = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im.width / im.height); im.onerror = () => ok(1.57); im.src = logo; });
 
-  // Encabezado: franja grafito con línea roja, el logo, empresa, título del reporte y periodo
+  // Encabezado: franja azul marino con línea azul, el logo, empresa, título del reporte y periodo
   const cabecera = grande => {
     const h = grande ? 92 : 50;
     d.setFillColor(...VINO); d.rect(0, 0, W, h, "F"); d.setFillColor(...ROJO); d.rect(0, h, W, 3, "F");

@@ -288,3 +288,23 @@ tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup));
 .login { background: linear-gradient(var(--barra) 0 44%, #C8161D 44% calc(44% + 3px), var(--fondo) calc(44% + 3px)); }
 [data-tema="oscuro"] .login { background: linear-gradient(#0B0B0D 0 44%, #FF1A2E 44% calc(44% + 3px), var(--fondo) calc(44% + 3px)); }
 [data-tema="oscuro"] .hero, [data-tema="oscuro"] .menu-marca, [data-tema="oscuro"] .soporte-cab { border-bottom-color: var(--neon); }
+
+/* ================= v2.4: azul marino (tema claro) · negro azulado con neón azul (oscuro) ================= */
+:root { --barra: #0B1F3A; --barra-txt: #AFC3E3; --boton: #163A7A; --activo: #163A7A; --vino: #163A7A; --acero: #1E3A5F; --linea-roja: #2F7DF6; --neon: #2F8BFF; }
+[data-tema="oscuro"] { --barra: #070D18; --fondo: #0B0F16; --sup: #141B26; --campo: #1C2635; --borde: #222C3B; --linea: #1C2635; --boton: #1E4FA3; --activo: #6EA8FF; --acero: #1E3A5F; }
+.carga { background: radial-gradient(circle at 50% 35%, #16345F, #0B1F3A 55%, #050A14); }
+.carga-nombre { color: #AFC3E3; }
+.carga-barra { background: #1B2C47; }
+.carga-barra span { background: #2F8BFF; box-shadow: 0 0 8px #2F8BFF; }
+.boton { box-shadow: 0 8px 20px rgba(22,58,122,.28); }
+.boton:hover { box-shadow: 0 12px 26px rgba(22,58,122,.36); }
+.campo:focus-within, .buscar:focus-within { box-shadow: 0 0 0 4px rgba(22,58,122,.12); }
+.chip.on { box-shadow: 0 6px 14px rgba(22,58,122,.25); }
+.login { background: linear-gradient(var(--barra) 0 44%, #2F7DF6 44% calc(44% + 3px), var(--fondo) calc(44% + 3px)); }
+[data-tema="oscuro"] .login { background: linear-gradient(#070D18 0 44%, #2F8BFF 44% calc(44% + 3px), var(--fondo) calc(44% + 3px)); }
+[data-tema="oscuro"] .login-caja { background: #141B26; }
+[data-tema="oscuro"] .campo { background: #1C2635; }
+[data-tema="oscuro"] .hero, [data-tema="oscuro"] .menu-marca, [data-tema="oscuro"] .soporte-cab {
+  border-bottom-color: #2F8BFF; box-shadow: 0 4px 16px rgba(47,139,255,.45), 0 1px 4px rgba(47,139,255,.8);
+}
+.menu-icono { background: #0B1F3A; }
