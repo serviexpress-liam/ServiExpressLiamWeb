@@ -121,6 +121,16 @@ $("#formLogin").onsubmit = async e => {
   $("#btnEntrar").disabled = false; $("#btnEntrar").textContent = "Entrar";
 };
 $("#btnSalir").onclick = () => signOut(auth);
+// Tocar el nombre de arriba a la derecha: opciones de la cuenta
+document.querySelector(".yo").onclick = () => {
+  ventana(`<div class="modal-cab"><span class="ico grande" style="--c:var(--oro)">👤</span><div><h3>${esc(yo?.nombre || "")}</h3><small>${esc(ROLES[yo?.rol] || "")}</small></div></div>
+    <button class="item-menu" id="yoTema"><span class="ico">🌓</span><span>Cambiar tema claro / oscuro</span></button>
+    <button class="item-menu" id="yoSoporte"><span class="ico" style="--c:var(--verde)">💬</span><span>Soporte técnico</span></button>
+    <button class="item-menu" id="yoSalir"><span class="ico" style="--c:var(--rojo)">🚪</span><span style="color:var(--rojo)">Cerrar sesión</span></button>`);
+  $("#yoTema").onclick = () => { cerrarVentana(); $("#btnTema").click(); };
+  $("#yoSoporte").onclick = () => { cerrarVentana(); $("#btnSoporte").click(); };
+  $("#yoSalir").onclick = () => { cerrarVentana(); signOut(auth); };
+};
 
 onAuthStateChanged(auth, async u => {
   limpiar();

@@ -315,3 +315,9 @@ tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup));
 .areas-seg button span { font-size: 16px; }
 .areas-seg button:hover { color: var(--texto); }
 .areas-seg button.on { background: var(--boton); color: #fff; box-shadow: 0 4px 10px rgba(22,58,122,.3); }
+
+/* El menú usa el alto visible real del celular (sin la barra del navegador) */
+.menu { height: 100vh; height: 100dvh; }
+.menu-pie { flex: none; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.yo { cursor: pointer; border-radius: 14px; padding: 4px 6px; transition: background .2s; }
+.yo:hover { background: var(--campo); }
