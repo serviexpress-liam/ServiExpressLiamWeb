@@ -25,18 +25,30 @@
   </div>
 
   <!-- Inicio de sesión -->
-  <section id="login" class="login oculto">
-    <div class="burbuja b1"></div><div class="burbuja b2"></div><div class="burbuja b3"></div>
-    <form id="formLogin" class="login-caja" autocomplete="on">
-      <img class="login-logo" src="img/logo_liam.png" alt="Centro de Servicios Liam">
-      <h1>Bienvenido</h1>
-      <p class="login-sub">Panel de consulta · Centro de Servicios Liam</p>
-      <label class="campo"><span>Usuario</span><input id="usuario" autocomplete="username" required></label>
-      <label class="campo"><span>Contraseña</span><input id="clave" type="password" autocomplete="current-password" required></label>
-      <div id="errorLogin" class="error"></div>
-      <button class="boton" id="btnEntrar" type="submit">Entrar</button>
-      <p class="login-nota">Use el mismo usuario y contraseña de la app.</p>
-    </form>
+  <section id="login" class="login nl oculto">
+    <div class="nl-caja">
+      <svg class="nl-diag" viewBox="0 0 900 500" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="nlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1A4590"/><stop offset="1" stop-color="#0B1F3A"/></linearGradient>
+        <filter id="nlb"><feGaussianBlur stdDeviation="4"/></filter></defs>
+        <polygon points="470,0 900,0 900,500 560,500" fill="url(#nlg)"/>
+        <line x1="470" y1="0" x2="560" y2="500" stroke="#2F8BFF" stroke-width="6" filter="url(#nlb)" opacity=".8"/>
+        <line x1="470" y1="0" x2="560" y2="500" stroke="#7FB4FF" stroke-width="1.5"/>
+      </svg>
+      <form id="formLogin" class="nl-form" autocomplete="on">
+        <h2>Iniciar sesión</h2>
+        <label class="nl-campo"><span>Usuario</span><input id="usuario" autocomplete="username" required><i>👤</i></label>
+        <label class="nl-campo"><span>Contraseña</span><input id="clave" type="password" autocomplete="current-password" required><i>🔒</i></label>
+        <div id="errorLogin" class="error"></div>
+        <button class="nl-boton" id="btnEntrar" type="submit">Entrar</button>
+        <p class="nl-nota">¿Olvidó su contraseña?<br><b>Consulte con el administrador</b></p>
+      </form>
+      <div class="nl-info">
+        <img src="img/logo_liam.png" alt="Centro de Servicios Liam">
+        <h1>¡BIENVENIDO <br>DE NUEVO!</h1>
+        <p>Panel del Centro de Servicios Liam. Revise ventas, inventario, órdenes y reportes desde cualquier lugar.</p>
+        <div class="nl-areas"><span>🛢️ Aceitera</span><span>🔧 Taller</span><span>💧 Carwash</span></div>
+      </div>
+    </div>
   </section>
 
   <!-- Panel -->

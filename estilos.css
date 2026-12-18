@@ -338,3 +338,49 @@ tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup));
 .venta-btns { display: flex; gap: 8px; margin-top: 10px; }
 .btn-lin { flex: 1; border: 1px solid #2F7DF6; color: #2F7DF6; background: transparent; border-radius: 10px; padding: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
 .btn-lin:hover { background: color-mix(in srgb, #2F7DF6 12%, transparent); }
+
+/* ===== Login nuevo: formulario + panel diagonal ===== */
+.login.nl, [data-tema="oscuro"] .login.nl { background: radial-gradient(circle at 50% 40%, #0E1A2E, #05080F 70%); color: #E6ECF5; font-family: Poppins, "Segoe UI", Arial, sans-serif; }
+.nl-caja { position: relative; width: 900px; max-width: 100%; height: 500px; border: 2px solid #2F8BFF; border-radius: 8px; background: #0D1522; overflow: hidden;
+  box-shadow: 0 0 28px rgba(47,139,255,.55), inset 0 0 18px rgba(47,139,255,.2); }
+.nl-diag { position: absolute; inset: 0; width: 100%; height: 100%; animation: nlPanel .9s cubic-bezier(.2,.8,.2,1) both; }
+.nl-form { position: absolute; left: 0; top: 0; width: 47%; height: 100%; padding: 40px 52px; display: flex; flex-direction: column; justify-content: center; animation: nlNitido .8s .25s ease both; }
+.nl-form h2 { text-align: center; font-size: 30px; margin-bottom: 26px; color: #fff; }
+.nl-campo { position: relative; display: block; margin-bottom: 22px; }
+.nl-campo span { display: block; font-size: 13px; color: #8FB8FF; margin-bottom: 4px; }
+.nl-campo input { width: 100%; background: transparent; border: 0; border-bottom: 2px solid #C8D3E6; color: #fff; font-size: 16px; padding: 6px 30px 7px 0; outline: 0; transition: border-color .25s, box-shadow .25s; }
+.nl-campo input:focus { border-color: #2F8BFF; box-shadow: 0 6px 10px -8px #2F8BFF; }
+.nl-campo i { position: absolute; right: 2px; bottom: 9px; font-style: normal; font-size: 15px; opacity: .85; }
+.nl-campo input:-webkit-autofill { -webkit-text-fill-color: #fff; transition: background-color 9999s; }
+.nl-boton { width: 100%; height: 46px; border-radius: 24px; background: #163A7A; border: 1px solid #2F8BFF; color: #fff; font-weight: 700; font-size: 15.5px;
+  box-shadow: 0 0 14px rgba(47,139,255,.45); transition: box-shadow .2s, transform .15s, background .2s; }
+.nl-boton:hover { background: #1A4590; box-shadow: 0 0 22px rgba(47,139,255,.7); transform: translateY(-1px); }
+.nl-boton:disabled { opacity: .6; }
+.nl .error { min-height: 18px; color: #FF6B6B; }
+.nl-nota { text-align: center; font-size: 12.5px; color: #9AA8BF; margin-top: 18px; line-height: 1.6; }
+.nl-nota b { color: #8FB8FF; font-weight: 600; }
+.nl-info { position: absolute; right: 0; top: 0; width: 40%; height: 100%; padding: 36px 44px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; text-align: right;
+  animation: nlEntra .9s .15s cubic-bezier(.2,.8,.2,1) both; }
+.nl-info img { width: 180px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+.nl-info h1 { font-size: 36px; line-height: 1.05; letter-spacing: 1px; color: #fff; }
+.nl-info p { font-size: 13.5px; color: #C8D7F0; margin: 10px 0 18px; max-width: 290px; line-height: 1.5; }
+.nl-areas { display: flex; gap: 6px; }
+.nl-areas span { white-space: nowrap; background: rgba(11,31,58,.6); border: 1px solid #2F7DF6; border-radius: 16px; padding: 5px 11px; font-size: 12px; color: #fff; }
+@keyframes nlPanel { from { transform: translateX(60%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes nlEntra { from { transform: translateX(120%); opacity: 0; filter: blur(10px); } to { transform: none; opacity: 1; filter: none; } }
+@keyframes nlNitido { from { opacity: 0; filter: blur(10px); transform: translateX(-30px); } to { opacity: 1; filter: none; transform: none; } }
+
+/* Celular: panel arriba, formulario abajo */
+@media (max-width: 760px) {
+  .login.nl { padding: 0; align-items: stretch; }
+  .nl-caja { width: 100%; height: auto; min-height: 100dvh; border: 0; border-radius: 0; box-shadow: none; background: transparent; display: flex; flex-direction: column; overflow-y: auto; }
+  .nl-diag { display: none; }
+  .nl-info { position: relative; order: 0; width: 100%; height: auto; min-height: 290px; padding: 34px 24px 70px; align-items: center; text-align: center; justify-content: center;
+    background: linear-gradient(160deg, #1A4590, #0B1F3A); clip-path: polygon(0 0, 100% 0, 100% 78%, 0 100%); animation: nlBaja .8s cubic-bezier(.2,.8,.2,1) both; }
+  .nl-info img { width: 150px; } .nl-info h1 { font-size: 22px; } .nl-info h1 br { display: none; }
+  .nl-info p { display: none; }
+  .nl-areas { margin-top: 10px; }
+  .nl-form { position: relative; order: 1; width: 100%; height: auto; padding: 18px 32px 36px; }
+  .nl-form h2 { font-size: 24px; margin-bottom: 18px; }
+  @keyframes nlBaja { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+}
