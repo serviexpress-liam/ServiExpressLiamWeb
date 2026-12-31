@@ -1,12 +1,15 @@
 // Centro de Servicios Liam · Panel web de consulta (solo lectura)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, getDocs, onSnapshot, doc, getDoc, Timestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, getDocs, onSnapshot, doc, getDoc, Timestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./config.js";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
-const db = getFirestore(fb);
+// Memoria local: lo ya visto aparece al instante y luego se actualiza solo
+let db;
+try { db = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch { db = getFirestore(fb); }
 const DOMINIO = "@serviexpressliam.app";
 const WHATSAPP = "50235886835";
 
@@ -156,6 +159,8 @@ onAuthStateChanged(auth, async u => {
     productos = s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
     if (["precios", "inventario"].includes(actual)) mostrar(actual, true);
   });
+  // Precarga en segundo plano: abre la conexión y llena la memoria local
+  ["por_conseguir", "proveedores", "users", "servicios", "carwash"].forEach(c => getDocs(collection(db, c)).catch(() => {}));
   quitarCarga();
   mostrar(areaActual === "aceitera" ? "inicio" : MODULOS.find(m => areaDe(m) === areaActual).id);
 });
@@ -209,14 +214,23 @@ function contar(raiz) {
   setTimeout(() => raiz.querySelectorAll(".barra-prog span[data-w]").forEach(s => s.style.width = s.dataset.w + "%"), 80);
 }
 const esqueleto = n => `<div class="filas">${Array.from({ length: n }, () => `<div class="esqueleto"></div>`).join("")}</div>`;
+// Lee una colección completa: primero de la memoria local (al instante) y luego del servidor
+function escuchar(nombre, pintar, error) {
+  quitarVista.push(onSnapshot(collection(db, nombre), pintar, () => error?.()));
+}
 const vacio = (e, t) => `<div class="vacio"><div>${e}</div>${t}</div>`;
 
 function chipsPeriodo(alCambiar) {
   const html = `<div class="chips" id="chipsP">${PERIODOS.map(([k, t]) => `<button class="chip ${k === claveActual ? "on" : ""}" data-k="${k}">${t}</button>`).join("")}
     <span class="rango">📅 <input type="date" id="pDesde"> a <input type="date" id="pHasta"></span></div>`;
+  // Muestra en los cuadros de fecha el periodo elegido
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const ponerFechas = () => { const a = $("#pDesde"), b = $("#pHasta"); if (!a || !b || !periodoActual) return;
+    a.value = iso(periodoActual.desde); b.value = iso(masDias(periodoActual.hasta, -1)); };
   setTimeout(() => {
+    ponerFechas();
     document.querySelectorAll("#chipsP .chip").forEach(b => b.onclick = () => {
-      claveActual = b.dataset.k; periodoActual = periodo(claveActual);
+      claveActual = b.dataset.k; periodoActual = periodo(claveActual); ponerFechas();
       document.querySelectorAll("#chipsP .chip").forEach(x => x.classList.toggle("on", x === b)); alCambiar();
     });
     const rango = () => {
@@ -424,8 +438,9 @@ const VISTAS = {
 
   async porconseguir(v) {
     v.innerHTML = esqueleto(4);
-    const s = await getDocs(collection(db, "por_conseguir")).catch(() => null);
-    if (!s) return (v.innerHTML = vacio("⚠️", "No se pudo cargar la lista"));
+    escuchar("por_conseguir", s => this._porconseguir(v, s), () => (v.innerHTML = vacio("⚠️", "No se pudo cargar la lista")));
+  },
+  _porconseguir(v, s) {
     const todos = s.docs.map(d => ({ ...d.data(), fecha: d.data().fecha?.toDate?.(), cEl: d.data().conseguidoEl?.toDate?.() }));
     const pend = todos.filter(x => !x.conseguido).sort((a, b) => b.fecha - a.fecha), listos = todos.filter(x => x.conseguido).sort((a, b) => b.cEl - a.cEl);
     const card = (x, i) => `<div class="tarjeta entra" style="--i:${Math.min(i, 14)};display:flex;gap:12px;align-items:center"><span class="ico grande" style="--c:var(${x.conseguido ? "--verde" : "--teal"})">${x.conseguido ? "✅" : "🔎"}</span>
@@ -437,7 +452,9 @@ const VISTAS = {
 
   async proveedores(v) {
     v.innerHTML = esqueleto(4);
-    const s = await getDocs(collection(db, "proveedores")).catch(() => null);
+    escuchar("proveedores", s => this._proveedores(v, s), () => this._proveedores(v, null));
+  },
+  _proveedores(v, s) {
     const lista = s ? s.docs.map(d => d.data()).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "")) : [];
     v.innerHTML = lista.length ? `<div class="grid g3">${lista.map((p, i) => `<div class="tarjeta mueve entra" style="--i:${i}">
       <div style="display:flex;gap:12px;align-items:center"><span class="ini" style="background:${colorDe(p.nombre)}">${esc((p.nombre || "?").slice(0, 2).toUpperCase())}</span><div><b>${esc(p.nombre)}</b><br><small style="color:var(--suave)">${esc(p.contacto || "Sin contacto")}</small></div></div>
@@ -447,7 +464,9 @@ const VISTAS = {
 
   async usuarios(v) {
     v.innerHTML = esqueleto(3);
-    const s = await getDocs(collection(db, "users")).catch(() => null);
+    escuchar("users", s => this._usuarios(v, s), () => this._usuarios(v, null));
+  },
+  _usuarios(v, s) {
     const lista = s ? s.docs.map(d => d.data()).filter(u => !u.eliminado) : [];
     const orden = { soporte: 0, master: 1, admin: 2, empleado: 3 };
     lista.sort((a, b) => (orden[a.rol] ?? 9) - (orden[b.rol] ?? 9) || (a.nombre || "").localeCompare(b.nombre || ""));

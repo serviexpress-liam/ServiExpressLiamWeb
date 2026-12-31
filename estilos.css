@@ -501,3 +501,7 @@ tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup));
   background: linear-gradient(180deg, #2A5DB5, #163A7A); border: 1px solid rgba(255,255,255,.3); box-shadow: 0 6px 16px rgba(22,58,122,.35), inset 0 1px 0 rgba(255,255,255,.3); cursor: pointer; transition: transform .15s, box-shadow .2s; }
 .btn:hover { transform: translateY(-2px); } .btn:disabled { opacity: .55; transform: none; cursor: default; }
 [data-tema="oscuro"] .btn { background: linear-gradient(180deg, #2F7DF6, #1E4FB0); box-shadow: 0 0 16px rgba(47,139,255,.4); }
+
+/* v2.8.4 · la silueta de carga solo aparece si la espera pasa de 0.25 s */
+.filas:has(> .esqueleto) { opacity: 0; animation: aparecerCarga .15s ease .25s forwards; }
+@keyframes aparecerCarga { to { opacity: 1; } }
