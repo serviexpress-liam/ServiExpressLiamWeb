@@ -688,7 +688,7 @@ function hacerExcel(inf) {
 }
 
 async function logoData() {
-  if (!logoData.c) { const b = await (await fetch("img/logo_liam.png")).blob(); logoData.c = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
+  if (!logoData.c) { const b = await (await fetch("img/logo_liam.png?v=2850")).blob(); logoData.c = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
   return logoData.c;
 }
 
