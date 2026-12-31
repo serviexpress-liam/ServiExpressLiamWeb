@@ -1,7 +1,7 @@
 // Centro de Servicios Liam · Panel web de consulta (solo lectura)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, getDocs, onSnapshot, doc, getDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, query, where, getDocs, onSnapshot, doc, getDoc, Timestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./config.js";
 
 const fb = initializeApp(firebaseConfig);
@@ -360,12 +360,19 @@ const VISTAS = {
     const bajos = lista.filter(p => (Number(p.existencia) || 0) <= (Number(p.minimo) || 0));
     v.innerHTML = `<div class="grid g4">${kpi(0, "📦", "teal", "Productos", { n: lista.length, f: "n" })}${kpi(1, "🔢", "real", "Unidades en existencia", { n: unidades, f: "n" })}
       ${kpi(2, "💵", "real", "Valor al costo", { n: vCosto, f: "q" })}${kpi(3, "🏷️", "verde", "Valor a precio de venta", { n: vPrecio, f: "q" })}</div>
+      ${esAdmin() ? `<div class="importar entra"><span class="ico grande" style="--c:#2E9E6B">⬇️</span><div><b>Agregar productos desde Excel o CSV</b><small>Llene la plantilla y súbala: la app crea los nuevos y actualiza los que ya existen</small></div>
+        <button class="btn2" id="btnPlantilla">📄 Plantilla</button><button class="btn" id="btnImportar">⬆️ Importar productos</button><input type="file" id="archivoImp" accept=".xlsx,.xls,.csv" hidden></div>` : ""}
       <div class="tit" style="margin-top:22px"><h3>${bajos.length ? `⚠️ ${bajos.length} bajo el mínimo` : "✅ Todo sobre el mínimo"}</h3>${botonesExportar("inventario")}</div>
       ${lista.length ? tabla([{ t: "Código" }, { t: "Producto" }, { t: "Categoría" }, { t: "Existencia", n: 1 }, { t: "Mínimo", n: 1 }, { t: "Costo", n: 1 }, { t: "Precio", n: 1 }, { t: "Valor al costo", n: 1 }],
         lista.map(p => { const b = (Number(p.existencia) || 0) <= (Number(p.minimo) || 0);
           return [esc(p.codigo), `<b>${esc(p.nombre)}</b>`, esc(p.categoria), `<span class="pill" style="--c:${(Number(p.existencia) || 0) <= 0 ? "var(--rojo)" : b ? "var(--oro)" : "var(--verde)"}">${cant(p.existencia)}</span>`, cant(p.minimo), q(p.costo), q(p.precio), q(N(p) * (Number(p.costo) || 0))]; }),
         ["TOTAL", "", "", cant(unidades), "", "", "", q(vCosto)]) : vacio("📦", "Todavía no hay productos")}`;
     contar(v);
+    if (esAdmin()) {
+      $("#btnPlantilla").onclick = descargarPlantilla;
+      $("#btnImportar").onclick = () => $("#archivoImp").click();
+      $("#archivoImp").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) leerImportacion(f); };
+    }
   },
 
   entradas(v) {
@@ -1071,4 +1078,186 @@ async function informeArea(tipo, p) {
   return { tipo, titulo: T.t, periodo: p, resumen: [R("Productos distintos", cant(f.length)), R("Unidades usadas", cant(f.reduce((a, [, x]) => a + x.c, 0))), R("Cobrado al cliente", q(V)), R("Ganancia", q(V - K))],
     cols: [["Producto"], ["Cantidad", "n"], ["Cobrado", "q"], ["Costo", "q"], ["Ganancia", "q"]],
     filas: f.map(([n, x]) => [n, x.c, x.t, x.k, x.t - x.k]), total: ["TOTAL", f.reduce((a, [, x]) => a + x.c, 0), V, K, V - K] };
+}
+
+// ---------------- v2.8.1 · Íconos de línea en cuadros de color (reemplaza los emojis) ----------------
+const SVG = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  recibo: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  carpeta: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  caja: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  abajo: '<path d="M12 4v12M6 10l6 6 6-6"/><path d="M5 20h14"/>',
+  arriba: '<path d="M12 20V8M6 14l6-6 6 6"/><path d="M5 4h14"/>',
+  moneda: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.6 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>',
+  persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+  camion: '<path d="M2 6h11v10H2zM13 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  grupo: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .6 3.5 2.3 3.5 5.2"/>',
+  factura: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  luna: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  salir: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  tienda: '<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/>',
+  llave: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  gota: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  grafica: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  alerta: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+  carrito: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6"/>',
+  billete: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.5M18 14.5v.5"/>',
+  copa: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4"/>',
+  lista: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v3h6V3M9 11h6M9 15h4"/>',
+  herramientas: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  sube: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  prohibido: '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
+  barril: '<ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
+  botella: '<path d="M10 2h4v4l2 3v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-3z"/><path d="M8 13h8"/>',
+  numeros: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
+  calculadora: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.5M12 11h.5M16 11h.5M8 15h.5M12 15h.5M16 15h.5M8 19h.5M12 19h4"/>',
+  tarjeta: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  doc: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/>',
+  medio: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+  auto: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3zM5 11h14"/><circle cx="7.5" cy="16" r="1.5"/><circle cx="16.5" cy="16" r="1.5"/>'
+};
+// emoji → [ícono, color]
+const ICONOS = {
+  "🏠": ["home", "#3B6FD8"], "🧾": ["recibo", "#6D5BD0"], "🏷️": ["tag", "#2F8FBF"], "🗂️": ["carpeta", "#5B6B8C"],
+  "📦": ["caja", "#D08A2E"], "⬇️": ["abajo", "#2E9E6B"], "⬆️": ["arriba", "#C2413A"], "💰": ["moneda", "#C79A2B"],
+  "👤": ["persona", "#8B5CF6"], "🏪": ["tienda", "#3B6FD8"], "👥": ["grupo", "#3B82C4"], "📑": ["factura", "#1F8F7A"],
+  "🔎": ["lupa", "#0E9AA7"], "📋": ["lista", "#3B6FD8"], "🛠️": ["herramientas", "#5B6B8C"], "📊": ["grafica", "#5B6B8C"],
+  "📈": ["sube", "#2E9E6B"], "⚠️": ["alerta", "#C2413A"], "🛒": ["carrito", "#6D5BD0"], "💵": ["billete", "#2E9E6B"],
+  "🏆": ["copa", "#C79A2B"], "🌓": ["luna", "#5B6B8C"], "💬": ["chat", "#25A35A"], "🚪": ["salir", "#C2413A"],
+  "⛔": ["prohibido", "#C2413A"], "✅": ["check", "#2E9E6B"], "🔧": ["llave", "#475569"], "🛢️": ["barril", "#C79A2B"],
+  "🧴": ["botella", "#0E9AA7"], "🔢": ["numeros", "#3B6FD8"], "🧮": ["calculadora", "#C79A2B"], "💳": ["tarjeta", "#3B82C4"],
+  "📄": ["doc", "#5B6B8C"], "🚗": ["auto", "#3B6FD8"], "💧": ["gota", "#0E9AA7"], "🚚": ["camion", "#C26B3A"], "🌙": ["luna", "#5B6B8C"]
+};
+const svgDe = (n, t = 20) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[n]}</svg>`;
+function pasarIcono(el) {
+  if (el.dataset.svg) return;
+  const t = el.textContent.trim(), m = ICONOS[t] || ICONOS[t.replace(/\uFE0F/g, "")] || ICONOS[t + "\uFE0F"];
+  if (!m) return;
+  el.dataset.svg = "1";
+  el.style.setProperty("--c", m[1]);
+  el.innerHTML = svgDe(m[0], el.classList.contains("grande") ? 22 : 18);
+}
+function pasarTitulo(h) {
+  if (h.dataset.svg) return;
+  const t = h.textContent.trim(), cp = [...t][0] || "", k = ICONOS[cp] ? cp : ([...t].slice(0, 2).join("") in ICONOS ? [...t].slice(0, 2).join("") : null);
+  if (!k) return;
+  h.dataset.svg = "1";
+  const resto = t.slice(k.length).trim();
+  h.innerHTML = `<span class="ico mini" style="--c:${ICONOS[k][1]}">${svgDe(ICONOS[k][0], 15)}</span>${esc(resto)}`;
+}
+function iconizar(raiz = document) {
+  raiz.querySelectorAll?.(".areas-seg button > span:first-child:not([data-svg])").forEach(sp => {
+    const m = ICONOS[sp.textContent.trim()]; if (!m) return; sp.dataset.svg = "1"; sp.innerHTML = svgDe(m[0], 19);
+  });
+  raiz.querySelectorAll?.(".ico:not([data-svg])").forEach(pasarIcono);
+  raiz.querySelectorAll?.(".tit h3:not([data-svg])").forEach(pasarTitulo);
+}
+new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.classList?.contains("ico")) pasarIcono(n); iconizar(n); } else if (n.nodeType === 3 && n.parentElement?.classList.contains("ico")) { n.parentElement.removeAttribute("data-svg"); pasarIcono(n.parentElement); } }) })
+  .observe(document.body, { childList: true, subtree: true, characterData: false });
+iconizar();
+
+
+// ---------------- v2.8.1 · Importar productos desde Excel o CSV ----------------
+const COLS_IMP = ["Código", "Nombre", "Categoría", "Marca", "Unidad", "Costo", "% Ganancia", "Precio venta", "Existencia", "Mínimo", "Proveedor"];
+const normCol = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f*]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+const numImp = v => {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") return v;
+  let t = String(v).replace(/[Qq\s]/g, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ""); else t = t.replace(",", ".");
+  const n = Number(t); return isNaN(n) ? NaN : n;
+};
+function descargarPlantilla() {
+  const aoa = [COLS_IMP.map(c => ["Nombre", "Costo"].includes(c) ? c + " *" : c),
+    ["ACE-1540", "Aceite 15W-40 (cuarto)", "Aceites", "Shell", "Cuarto", 40, 25, "", 24, 6, "Distribuidora Galo"],
+    ["FIL-3614", "Filtro de aceite PH-3614", "Filtros", "Fram", "Unidad", 22, "", 32.5, 10, 3, "Repuestos del Sur"]];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [14, 34, 16, 14, 12, 12, 12, 13, 12, 10, 18].map(w => ({ wch: w }));
+  COLS_IMP.forEach((_, c) => { const r = XLSX.utils.encode_cell({ r: 0, c }); ws[r].s = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "0B1F3A" } }, alignment: { horizontal: "center" } }; });
+  for (let r = 1; r <= 2; r++) COLS_IMP.forEach((_, c) => { const k = XLSX.utils.encode_cell({ r, c }); if (ws[k]) ws[k].s = { font: { color: { rgb: "7A5B00" } }, fill: { fgColor: { rgb: "FFF8E1" } } }; });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Productos");
+  const inst = XLSX.utils.aoa_to_sheet([["Cómo llenar la plantilla"], ["1. Una fila por producto. Borre las 2 filas amarillas de ejemplo."], ["2. Solo Nombre y Costo son obligatorios."],
+    ["3. Si deja vacío 'Precio venta', se calcula con Costo + % Ganancia (si el % está vacío usa 25 %)."], ["4. Si el Código ya existe, ese producto se actualiza en vez de crearse otro."],
+    ["5. Números sin 'Q' ni comas de miles (ej. 1250.50)."], ["6. También puede guardarla como CSV separado por comas."]]);
+  inst["!cols"] = [{ wch: 100 }];
+  XLSX.utils.book_append_sheet(wb, inst, "Instrucciones");
+  XLSX.writeFile(wb, "Plantilla productos Centro de Servicios Liam.xlsx");
+}
+async function leerImportacion(archivo) {
+  try {
+    const wb = XLSX.read(await archivo.arrayBuffer(), { type: "array" });
+    const hoja = wb.Sheets["Productos"] || wb.Sheets[wb.SheetNames[0]];
+    const filas = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: "", raw: true });
+    const iCab = filas.findIndex(f => f.some(c => normCol(c) === "nombre"));
+    if (iCab < 0) return aviso("No se encontró la fila de títulos (debe tener la columna Nombre)");
+    const cab = filas[iCab].map(normCol), idx = {};
+    COLS_IMP.forEach(c => idx[c] = cab.indexOf(normCol(c)));
+    if (idx["Costo"] < 0) return aviso("Falta la columna Costo");
+    const val = (f, c) => idx[c] >= 0 ? f[idx[c]] : "";
+    const porCodigo = new Map(productos.filter(p => p.codigo).map(p => [String(p.codigo).trim().toUpperCase(), p]));
+    const porNombre = new Map(productos.map(p => [String(p.nombre || "").trim().toLowerCase(), p]));
+    const vistos = new Set(), res = [];
+    filas.slice(iCab + 1).forEach((f, k) => {
+      const nombre = String(val(f, "Nombre") ?? "").trim();
+      if (!nombre || /^obligatorio/i.test(nombre)) return;
+      const fila = iCab + 2 + k, codigo = String(val(f, "Código") ?? "").trim().toUpperCase();
+      const costo = numImp(val(f, "Costo")), pctG = numImp(val(f, "% Ganancia")), pv = numImp(val(f, "Precio venta"));
+      const exist = numImp(val(f, "Existencia")), minimo = numImp(val(f, "Mínimo"));
+      const errores = [];
+      if (costo === null || isNaN(costo) || costo < 0) errores.push("costo no válido");
+      [["% Ganancia", pctG], ["Precio venta", pv], ["Existencia", exist], ["Mínimo", minimo]].forEach(([n, x]) => { if (x !== null && isNaN(x)) errores.push(n + " no es número"); });
+      const clave = codigo || nombre.toLowerCase();
+      if (vistos.has(clave)) errores.push("repetido en el archivo"); vistos.add(clave);
+      const previo = (codigo && porCodigo.get(codigo)) || porNombre.get(nombre.toLowerCase()) || null;
+      const precio = errores.length ? 0 : (pv !== null && pv > 0 ? pv : Math.round(costo * (1 + (pctG ?? 25) / 100) * 100) / 100);
+      res.push({ fila, nombre, codigo, categoria: String(val(f, "Categoría") ?? "").trim(), marca: String(val(f, "Marca") ?? "").trim(),
+        unidad: String(val(f, "Unidad") ?? "").trim(), proveedor: String(val(f, "Proveedor") ?? "").trim(),
+        costo, precio, exist, minimo, previo, errores });
+    });
+    if (!res.length) return aviso("El archivo no trae productos");
+    vistaPreviaImportacion(res, archivo.name);
+  } catch (e) { aviso("No se pudo leer el archivo: " + e.message); }
+}
+function vistaPreviaImportacion(res, nombreArchivo) {
+  const malos = res.filter(r => r.errores.length), nuevos = res.filter(r => !r.errores.length && !r.previo), act = res.filter(r => !r.errores.length && r.previo);
+  ventana(`<div class="modal-cab"><span class="ico grande" style="--c:#2E9E6B">⬇️</span><div><h3>Importar productos</h3><small>${esc(nombreArchivo)} · ${res.length} fila(s)</small></div></div>
+    <div class="imp-res"><div><b>${nuevos.length}</b><small>nuevos</small></div><div><b>${act.length}</b><small>se actualizan</small></div><div class="${malos.length ? "mal" : ""}"><b>${malos.length}</b><small>con error</small></div></div>
+    <div class="imp-lista">${res.slice(0, 80).map(r => `<div class="imp-f"><div><b>${esc(r.nombre)}</b><small>${r.errores.length ? `Fila ${r.fila}: ${esc(r.errores.join(", "))}` : `${esc(r.codigo || "sin código")} · costo ${q(r.costo)} · precio ${q(r.precio)}${r.exist !== null ? ` · existencia ${cant(r.exist)}` : ""}`}</small></div>
+      <span class="pill" style="--c:${r.errores.length ? "var(--rojo)" : r.previo ? "var(--oro)" : "var(--verde)"}">${r.errores.length ? "Error" : r.previo ? "Actualiza" : "Nuevo"}</span></div>`).join("")}
+      ${res.length > 80 ? `<small style="color:var(--suave)">…y ${res.length - 80} más</small>` : ""}</div>
+    ${malos.length ? `<p class="imp-nota">Las filas con error no se importan. Corríjalas en el archivo y vuelva a subirlo si quiere incluirlas.</p>` : ""}
+    <button class="btn" id="confirmarImp" style="width:100%;margin-top:12px" ${nuevos.length + act.length ? "" : "disabled"}>✓ Importar ${nuevos.length + act.length} producto(s)</button>`);
+  $("#confirmarImp").onclick = () => guardarImportacion([...nuevos, ...act]);
+}
+async function guardarImportacion(lista) {
+  const b = $("#confirmarImp"); b.disabled = true; b.textContent = "Guardando…";
+  try {
+    const ahora = Timestamp.now ? Timestamp.now() : Timestamp.fromDate(new Date());
+    let lote = writeBatch(db), ops = 0;
+    const enviar = async () => { if (ops) { await lote.commit(); lote = writeBatch(db); ops = 0; } };
+    for (const r of lista) {
+      const margen = r.costo > 0 ? Math.round((r.precio - r.costo) / r.costo * 1000) / 10 : 0;
+      if (r.previo) {
+        const cambios = { nombre: r.nombre, nombreBusqueda: r.nombre.toLowerCase(), costo: r.costo, precio: r.precio, margen, actualizado: ahora };
+        if (r.codigo) cambios.codigo = r.codigo;
+        ["categoria", "marca", "unidad", "proveedor"].forEach(k => { if (r[k]) cambios[k] = r[k]; });
+        if (r.exist !== null) cambios.existencia = r.exist;
+        if (r.minimo !== null) cambios.minimo = r.minimo;
+        lote.update(doc(db, "productos", r.previo.id), cambios); ops++;
+      } else {
+        const ref = doc(collection(db, "productos"));
+        lote.set(ref, { codigo: r.codigo, nombre: r.nombre, nombreBusqueda: r.nombre.toLowerCase(), categoria: r.categoria, marca: r.marca, unidad: r.unidad || "Unidad",
+          costo: r.costo, precio: r.precio, margen, existencia: r.exist ?? 0, minimo: r.minimo ?? 0, proveedor: r.proveedor, actualizado: ahora }); ops++;
+        if ((r.exist ?? 0) > 0) { lote.set(doc(collection(db, "movimientos")), { tipo: "entrada", productoId: ref.id, nombre: r.nombre, cantidad: r.exist, costo: r.costo,
+          proveedor: r.proveedor, nota: "Importación desde archivo", nuevo: true, fecha: ahora, usuario: yo?.nombre || "" }); ops++; }
+      }
+      if (ops >= 400) await enviar();
+    }
+    await enviar();
+    cerrarVentana(); aviso(`Listo: ${lista.length} producto(s) importados`);
+  } catch (e) { b.disabled = false; b.textContent = "Reintentar"; aviso("No se pudo importar: " + e.message); }
 }
