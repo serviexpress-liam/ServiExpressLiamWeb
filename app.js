@@ -1118,6 +1118,7 @@ const SVG = {
   tarjeta: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
   doc: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/>',
   medio: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   auto: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3zM5 11h14"/><circle cx="7.5" cy="16" r="1.5"/><circle cx="16.5" cy="16" r="1.5"/>'
 };
 // emoji → [ícono, color]
@@ -1130,7 +1131,7 @@ const ICONOS = {
   "🏆": ["copa", "#C79A2B"], "🌓": ["luna", "#5B6B8C"], "💬": ["chat", "#25A35A"], "🚪": ["salir", "#C2413A"],
   "⛔": ["prohibido", "#C2413A"], "✅": ["check", "#2E9E6B"], "🔧": ["llave", "#475569"], "🛢️": ["barril", "#C79A2B"],
   "🧴": ["botella", "#0E9AA7"], "🔢": ["numeros", "#3B6FD8"], "🧮": ["calculadora", "#C79A2B"], "💳": ["tarjeta", "#3B82C4"],
-  "📄": ["doc", "#5B6B8C"], "🚗": ["auto", "#3B6FD8"], "💧": ["gota", "#0E9AA7"], "🚚": ["camion", "#C26B3A"], "🌙": ["luna", "#5B6B8C"]
+  "📄": ["doc", "#5B6B8C"], "🚗": ["auto", "#3B6FD8"], "💧": ["gota", "#0E9AA7"], "🚚": ["camion", "#C26B3A"], "🌙": ["luna", "#5B6B8C"], "☀️": ["sol", "#C79A2B"]
 };
 const svgDe = (n, t = 20) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[n]}</svg>`;
 function pasarIcono(el) {
