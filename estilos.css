@@ -384,3 +384,49 @@ tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup));
   .nl-form h2 { font-size: 24px; margin-bottom: 18px; }
   @keyframes nlBaja { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* ===== v2.8.1 · Login con vidrio (liquid glass) — tema claro y oscuro ===== */
+.login.nl { background: radial-gradient(circle at 30% 25%, #FFFFFF 0, #E6EEFA 45%, #D3DFF0 90%); color: #0B1F3A; }
+[data-tema="oscuro"] .login.nl { background: radial-gradient(circle at 30% 25%, #1A4590 0, #0B1F3A 45%, #05080F 85%); color: #fff; }
+.login.nl::before, .login.nl::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+.login.nl::before { width: 380px; height: 380px; left: 8%; top: 6%; background: radial-gradient(circle, rgba(127,180,255,.55) 0, transparent 70%); }
+.login.nl::after { width: 460px; height: 460px; right: 6%; bottom: -8%; background: radial-gradient(circle, rgba(169,200,245,.9) 0, transparent 70%); }
+[data-tema="oscuro"] .login.nl::before { background: radial-gradient(circle, rgba(47,139,255,.55) 0, transparent 70%); }
+[data-tema="oscuro"] .login.nl::after { background: radial-gradient(circle, rgba(22,58,122,.95) 0, transparent 70%); }
+.nl-diag { display: none; }
+.nl-caja { z-index: 1; border-radius: 22px; border: 1px solid rgba(255,255,255,.9); display: flex;
+  background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,255,255,.38));
+  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 20px 50px rgba(11,31,58,.16), inset 0 1px 0 #fff, 0 0 0 1px rgba(47,125,246,.12); animation: nlNitido .7s ease both; }
+[data-tema="oscuro"] .nl-caja { border-color: rgba(255,255,255,.28); background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05));
+  box-shadow: 0 20px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35), 0 0 26px rgba(47,139,255,.35); }
+.nl-caja::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.22) 0, rgba(255,255,255,0) 28%); pointer-events: none; }
+.nl-form { position: relative; width: 47%; }
+.nl-form h2 { color: #0B1F3A; } [data-tema="oscuro"] .nl-form h2 { color: #fff; }
+.nl-campo span { color: #163A7A; } [data-tema="oscuro"] .nl-campo span { color: #BFD6FF; }
+.nl-campo input { height: 46px; border: 1px solid rgba(11,31,58,.14); border-radius: 12px; background: rgba(255,255,255,.6); color: #0B1F3A; padding: 0 40px 0 14px; }
+[data-tema="oscuro"] .nl-campo input { border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.08); color: #fff; }
+.nl-campo input:focus { border-color: #2F7DF6; box-shadow: 0 0 0 3px rgba(47,125,246,.2); }
+.nl-campo i { right: 14px; bottom: 13px; }
+.nl-campo input:-webkit-autofill { -webkit-text-fill-color: #0B1F3A; } [data-tema="oscuro"] .nl-campo input:-webkit-autofill { -webkit-text-fill-color: #fff; }
+.nl-boton { height: 48px; border: 1px solid rgba(255,255,255,.35); background: linear-gradient(180deg, #2A5DB5, #163A7A); box-shadow: 0 8px 22px rgba(47,125,246,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+[data-tema="oscuro"] .nl-boton { background: linear-gradient(180deg, rgba(47,125,246,.95), rgba(22,58,122,.95)); }
+.nl-boton:hover { background: linear-gradient(180deg, #3268C7, #1A4590); }
+.nl-nota { color: #55657E; } .nl-nota b { color: #163A7A; }
+[data-tema="oscuro"] .nl-nota { color: #C8D7F0; } [data-tema="oscuro"] .nl-nota b { color: #BFD6FF; }
+.nl .error { color: #D7191F; } [data-tema="oscuro"] .nl .error { color: #FF6B6B; }
+.nl-info { position: relative; width: 53%; color: #fff; background: linear-gradient(160deg, rgba(22,58,122,.95), rgba(11,31,58,.97)); border-left: 1px solid rgba(11,31,58,.08); }
+[data-tema="oscuro"] .nl-info { background: rgba(11,31,58,.25); border-left: 1px solid rgba(255,255,255,.18); }
+.nl-info p { color: #D5E2F7; }
+.nl-areas span { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.3); }
+@media (max-width: 760px) {
+  .nl-caja { background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  [data-tema="oscuro"] .nl-caja { background: transparent; box-shadow: none; }
+  .nl-caja::before { display: none; }
+  .nl-info { width: 100%; border: 0; background: linear-gradient(160deg, #1A4590, #0B1F3A); }
+  [data-tema="oscuro"] .nl-info { background: linear-gradient(160deg, #1A4590, #0B1F3A); }
+  .nl-form { width: auto; margin: -40px 18px 28px; padding: 22px 22px 26px; border-radius: 22px; border: 1px solid rgba(255,255,255,.9);
+    background: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,.5)); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    box-shadow: 0 16px 40px rgba(11,31,58,.18); }
+  [data-tema="oscuro"] .nl-form { border-color: rgba(255,255,255,.25); background: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 22px rgba(47,139,255,.3); }
+}
