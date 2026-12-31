@@ -505,3 +505,28 @@ tbody tr:hover td { background: color-mix(in srgb, var(--acero) 7%, var(--sup));
 /* v2.8.4 · la silueta de carga solo aparece si la espera pasa de 0.25 s */
 .filas:has(> .esqueleto) { opacity: 0; animation: aparecerCarga .15s ease .25s forwards; }
 @keyframes aparecerCarga { to { opacity: 1; } }
+
+/* v2.8.5 · Logo con la tuerca girando (pantalla de carga e inicio de sesión) */
+.logo-anim { position: relative; width: 100%; aspect-ratio: 875 / 606; }
+.logo-anim > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logo-anim .la-rueda { transform-box: view-box; transform-origin: 531px 279px; animation: laGirar 9s linear infinite; }
+@keyframes laGirar { to { transform: rotate(360deg); } }
+.logo-anim svg, .logo-anim .la-fijo { animation: laAparecer .5s ease-out both; }
+.logo-anim .la-centro { animation: laCentro .6s .8s cubic-bezier(.2,.8,.2,1) both; }
+.logo-anim .la-nombre { animation: laNombre .6s 1.25s cubic-bezier(.2,.8,.2,1) both; }
+.logo-anim .la-brillo { mix-blend-mode: screen; pointer-events: none;
+  background: linear-gradient(100deg, transparent 42%, rgba(255,255,255,.8) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+  -webkit-mask: url(img/logo_nombre.webp?v=2851) 0 0 / 100% 100% no-repeat; mask: url(img/logo_nombre.webp?v=2851) 0 0 / 100% 100% no-repeat;
+  opacity: 0; animation: laBrillo .9s 1.9s ease-out both; }
+@keyframes laAparecer { from { opacity: 0; } }
+@keyframes laCentro { from { opacity: 0; transform: translateY(2.5%); } }
+@keyframes laNombre { from { opacity: 0; transform: scale(.94); } }
+@keyframes laBrillo { 0% { opacity: 1; background-position: 100% 0; } 99% { opacity: 1; background-position: 0 0; } 100% { opacity: 0; } }
+.carga-logo { width: min(380px, 86vw); animation: none; }
+.nl-info .logo-anim { width: 240px; margin-bottom: 6px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.45)); }
+@media (max-width: 860px) { .nl-info .logo-anim { width: 210px; } }
+.carga.fuera .la-rueda, .oculto .la-rueda { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .logo-anim .la-rueda, .logo-anim * { animation: none !important; } }
+.carga .la-centro, .carga .la-nombre { animation: none; }
+.carga .la-brillo { display: none; }
+.nl-info .logo-anim > img, .logo-anim > img { width: 100%; height: 100%; margin: 0; filter: none; max-width: none; }
