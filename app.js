@@ -21,7 +21,9 @@ const dos = n => String(n).padStart(2, "0");
 const fCorta = d => d ? `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}` : "";
 const fHora = d => d ? `${fCorta(d)} ${dos(d.getHours())}:${dos(d.getMinutes())}` : "";
 // Margen sobre la venta: (precio − costo) ÷ precio
-const margenDe = (costo, precio) => precio > 0 && costo > 0 ? (precio - costo) / precio * 100 : 0;
+const margenDe = (costo, precio) => precio > 0 && costo > 0 ? (precio - costo) / costo * 100 : 0;
+const kmTx = k => { const d = String(k || "").replace(/\D/g, ""); return d ? Number(d).toLocaleString("en-US") : String(k || ""); };
+const esDueno = () => yo && ["master", "soporte"].includes(yo.rol);
 const ROLES = { soporte: "Soporte técnico", master: "Dueño (máster)", admin: "Administrador", empleado: "Empleado" };
 const COLORES = ["var(--real)", "var(--oro)", "var(--rojo)", "var(--teal)", "var(--vio)", "var(--verde)"];
 const HEX = { real: "#1E3A5F", oro: "#D9A441", rojo: "#D7191F", teal: "#0E7490", vio: "#7C3AED", verde: "#15803D", cielo: "#9CA3AF" };
@@ -69,6 +71,8 @@ const MODULOS = [
   { id: "salidas", sec: "ADMINISTRACIÓN", t: "Salidas", e: "⬆️", c: "rojo", admin: true, sub: "Productos que salieron por ventas" },
   { id: "ganancia", sec: "ADMINISTRACIÓN", t: "Ganancia por producto", e: "💰", c: "oro", admin: true, sub: "Cuánto deja cada producto" },
   { id: "vendedores", sec: "ADMINISTRACIÓN", t: "Ventas por vendedor", e: "👤", c: "oro", admin: true, sub: "Quién vendió y cuánto" },
+  { id: "facturas", sec: "ADMINISTRACIÓN", t: "Facturas de compra", e: "📑", c: "verde", admin: true, sub: "Compras ingresadas con factura" },
+  { id: "porconseguir", sec: "PRINCIPAL", t: "Por conseguir", e: "🔎", c: "teal", sub: "Productos que piden y no hay" },
   { id: "proveedores", sec: "ADMINISTRACIÓN", t: "Proveedores", e: "🏪", c: "teal", admin: true, sub: "Contactos y qué surten" },
   { id: "usuarios", sec: "ADMINISTRACIÓN", t: "Usuarios", e: "👥", c: "vio", admin: true, sub: "Quién usa la app y con qué rol" },
   // Taller
@@ -270,7 +274,7 @@ const VISTAS = {
       $("#kpis").innerHTML =
         kpi(1, "🧾", "real", "Ventas de hoy", { n: deHoy.length, f: "n" }) +
         kpi(2, "🛒", "vio", "Promedio por venta hoy", { n: prom, f: "q" }) +
-        (esAdmin() ? kpi(3, "💰", "verde", "Ganancia del mes", { n: gMes, f: "q" }, `<em class="sube">${pct(tMes ? gMes / tMes * 100 : 0)} de margen</em>`)
+        (esAdmin() ? kpi(3, "💰", "verde", "Ganancia del mes", { n: gMes, f: "q" }, `<em class="sube">${pct(tMes - gMes > 0 ? gMes / (tMes - gMes) * 100 : 0)} de ganancia</em>`)
           : kpi(3, "🏷️", "rojo", "Productos", { n: productos.length, f: "n" })) +
         kpi(4, "⚠️", "rojo", "Bajo el mínimo", { n: bajos.length, f: "n" }, `<em class="baja">${bajos.filter(p => (Number(p.existencia) || 0) <= 0).length} agotados</em>`);
       contar(v);
@@ -388,6 +392,42 @@ const VISTAS = {
   ganancia(v) { reporteVentas(v, "ganancia"); },
   vendedores(v) { reporteVentas(v, "vendedores"); },
 
+  facturas(v) {
+    v.innerHTML = chipsPeriodo(() => cargar()) + `<div id="cuerpo">${esqueleto(4)}</div>`;
+    const cargar = async () => {
+      $("#cuerpo").innerHTML = esqueleto(4);
+      const s = await getDocs(query(collection(db, "facturas"), where("fecha", ">=", Timestamp.fromDate(periodoActual.desde)), where("fecha", "<", Timestamp.fromDate(periodoActual.hasta)))).catch(() => null);
+      if (!s) return ($("#cuerpo").innerHTML = vacio("⚠️", "No se pudieron cargar las facturas"));
+      const lista = s.docs.map(d => ({ id: d.id, ...d.data(), fecha: d.data().fecha?.toDate?.() })).sort((a, b) => b.fecha - a.fecha);
+      const val = lista.filter(f => !f.anulada), tot = val.reduce((a, f) => a + (Number(f.total) || 0), 0);
+      const uni = val.reduce((a, f) => a + (f.items || []).reduce((b, i) => b + (Number(i.cantidad) || 0), 0), 0);
+      $("#cuerpo").innerHTML = `<div class="grid g3">${kpi(0, "📑", "verde", "Facturas", { n: val.length, f: "n" })}${kpi(1, "🔢", "real", "Unidades compradas", { n: uni, f: "n" })}${kpi(2, "💵", "real", "Total comprado", { n: tot, f: "q" })}</div>
+        <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3></div>
+        ${lista.length ? `<div class="filas">${lista.map((f, i) => `<div class="venta-card entra" style="--i:${Math.min(i, 14)}">
+          <div class="venta-fila"><span class="ico grande" style="--c:${f.anulada ? "var(--rojo)" : "var(--verde)"}">${f.anulada ? "⛔" : "📑"}</span>
+            <div class="tx"><b>Factura ${esc(f.numero)}</b><small>${fHora(f.fecha).split(" ")[0]} · ${(f.items || []).length} producto(s)${esDueno() ? " · " + esc(f.usuario || "") : ""}</small></div>
+            <div class="der"><b style="${f.anulada ? "color:var(--suave);text-decoration:line-through" : ""}">${q(Number(f.total) || 0)}</b><small style="color:${f.anulada ? "var(--rojo)" : "var(--suave)"}">${f.anulada ? "Anulada" : ""}</small></div><span class="flecha">▼</span></div>
+          <div class="venta-det">${(f.items || []).map(it => `<div class="venta-it"><span><span class="cant">${cant(Number(it.cantidad) || 0)}</span>${esc(it.nombre)} <small style="color:var(--suave)">· ${q(Number(it.costo) || 0)} c/u</small></span><b>${q((Number(it.cantidad) || 0) * (Number(it.costo) || 0))}</b></div>`).join("")}</div></div>`).join("")}</div>`
+          : vacio("📑", "No hay facturas en este periodo")}`;
+      v.querySelectorAll(".venta-card").forEach(c => c.querySelector(".venta-fila").onclick = () => c.classList.toggle("abierta"));
+      contar(v);
+    };
+    cargar();
+  },
+
+  async porconseguir(v) {
+    v.innerHTML = esqueleto(4);
+    const s = await getDocs(collection(db, "por_conseguir")).catch(() => null);
+    if (!s) return (v.innerHTML = vacio("⚠️", "No se pudo cargar la lista"));
+    const todos = s.docs.map(d => ({ ...d.data(), fecha: d.data().fecha?.toDate?.(), cEl: d.data().conseguidoEl?.toDate?.() }));
+    const pend = todos.filter(x => !x.conseguido).sort((a, b) => b.fecha - a.fecha), listos = todos.filter(x => x.conseguido).sort((a, b) => b.cEl - a.cEl);
+    const card = (x, i) => `<div class="tarjeta entra" style="--i:${Math.min(i, 14)};display:flex;gap:12px;align-items:center"><span class="ico grande" style="--c:var(${x.conseguido ? "--verde" : "--teal"})">${x.conseguido ? "✅" : "🔎"}</span>
+      <div style="flex:1;min-width:0"><b>${esc(x.nombre)}</b><br><small style="color:var(--suave)">${[Number(x.cantidad) > 0 ? cant(Number(x.cantidad)) + " unidad(es)" : "", x.fecha ? fHora(x.fecha).split(" ")[0] : "", esc(x.nota || "")].filter(Boolean).join(" · ")}</small></div></div>`;
+    v.innerHTML = `<div class="tit"><h3>Por buscar (${pend.length})</h3></div>${pend.length ? `<div class="grid g2">${pend.map(card).join("")}</div>` : vacio("🔎", "No hay productos por buscar")}
+      <div class="tit" style="margin-top:22px"><h3>Ya conseguidos (${listos.length})</h3></div>${listos.length ? `<div class="grid g2">${listos.slice(0, 30).map(card).join("")}</div>` : vacio("✅", "Todavía no hay conseguidos")}
+      <p style="color:var(--suave);font-size:12.5px;margin-top:14px">Los productos se agregan y se marcan desde la app.</p>`;
+  },
+
   async proveedores(v) {
     v.innerHTML = esqueleto(4);
     const s = await getDocs(collection(db, "proveedores")).catch(() => null);
@@ -488,9 +528,9 @@ function reporteVentas(v, tipo) {
       const filas = Object.values(g).sort((a, b) => (b.v - b.k) - (a.v - a.k));
       const V = filas.reduce((a, f) => a + f.v, 0), K = filas.reduce((a, f) => a + f.k, 0), max = Math.max(1, ...filas.map(f => f.v - f.k));
       html = `<div class="grid g4">${kpi(0, "💵", "real", "Total vendido", { n: V, f: "q" })}${kpi(1, "🧮", "oro", "Costo de lo vendido", { n: K, f: "q" })}
-        ${kpi(2, "💰", "verde", "Ganancia", { n: V - K, f: "q" })}${kpi(3, "📈", "verde", "Margen sobre la venta", { n: margenDe(K, V), f: "p" })}</div>
+        ${kpi(2, "💰", "verde", "Ganancia", { n: V - K, f: "q" })}${kpi(3, "📈", "verde", "% de ganancia", { n: margenDe(K, V), f: "p" })}</div>
         <div class="tit" style="margin-top:22px"><h3>${esc(periodoActual.nombre)}</h3>${botonesExportar("ganancia")}</div>
-        ${filas.length ? tabla([{ t: "Producto" }, { t: "Cantidad", n: 1 }, { t: "Vendido", n: 1 }, { t: "Costo", n: 1 }, { t: "Ganancia", n: 1 }, { t: "% margen", n: 1 }, { t: "" }],
+        ${filas.length ? tabla([{ t: "Producto" }, { t: "Cantidad", n: 1 }, { t: "Vendido", n: 1 }, { t: "Costo", n: 1 }, { t: "Ganancia", n: 1 }, { t: "% ganancia", n: 1 }, { t: "" }],
           filas.map(f => [`<b>${esc(f.n)}</b>`, cant(f.c), q(f.v), q(f.k), `<b style="color:var(--verde)">${q(f.v - f.k)}</b>`, pct(margenDe(f.k, f.v)), `<div class="barra-prog" style="width:120px;margin:0"><span data-w="${Math.max(0, (f.v - f.k) / max * 100)}"></span></div>`]),
           ["TOTAL", "", q(V), q(K), q(V - K), pct(margenDe(K, V)), ""]) : vacio("💰", "No hubo ventas en este periodo")}`;
     } else {
@@ -559,8 +599,8 @@ async function informe(tipo, p) {
   if (tipo === "ganancia") {
     const g = {}; items.forEach(i => { const x = g[i.n] ||= { n: i.n, c: 0, v: 0, k: 0 }; x.c += i.c; x.v += i.c * i.pr; x.k += i.c * i.k; });
     const f = Object.values(g).sort((a, b) => (b.v - b.k) - (a.v - a.k)), V = f.reduce((a, x) => a + x.v, 0), K = f.reduce((a, x) => a + x.k, 0);
-    return { tipo, titulo: T.t, periodo: p, resumen: [R("Total vendido", q(V)), R("Costo de lo vendido", q(K)), R("Ganancia", q(V - K)), R("Margen sobre la venta", pct(margenDe(K, V)))],
-      cols: [["Producto"], ["Cantidad", "n"], ["Vendido", "q"], ["Costo", "q"], ["Ganancia", "q"], ["% margen", "p"]],
+    return { tipo, titulo: T.t, periodo: p, resumen: [R("Total vendido", q(V)), R("Costo de lo vendido", q(K)), R("Ganancia", q(V - K)), R("% de ganancia", pct(margenDe(K, V)))],
+      cols: [["Producto"], ["Cantidad", "n"], ["Vendido", "q"], ["Costo", "q"], ["Ganancia", "q"], ["% ganancia", "p"]],
       filas: f.map(x => [x.n, x.c, x.v, x.k, x.v - x.k, margenDe(x.k, x.v)]), total: ["TOTAL", f.reduce((a, x) => a + x.c, 0), V, K, V - K, margenDe(K, V)] };
   }
   const g = {}; ventas.forEach(x => { const k = x.usuarioNombre || "Sin nombre"; const y = g[k] ||= { n: k, c: 0, t: 0, ga: 0 }; y.c++; y.t += x.total; y.ga += x.total - x.costoTotal; });
@@ -803,10 +843,11 @@ VISTAS.t_ordenes = v => {
 
 function detalleOrden(o) {
   const fila = (a, b, c = "") => `<div class="dato"><span>${a}</span><b style="${c}">${b}</b></div>`;
-  ventana(`<div class="modal-cab"><span class="ico grande" style="--c:var(--real)">🔧</span><div><h3>Orden #${o.num} · ${esc(o.placa)}</h3><small>${ESTADOS[o.estado]?.[0] || "Abierta"} · ${fHora(o.fecha)} · ${esc(o.usuarioNombre || "")}</small></div></div>
+  ventana(`<div class="modal-cab"><span class="ico grande" style="--c:var(--real)">🔧</span><div><h3>Orden #${o.num} · ${esc(o.placa)}</h3><small>${ESTADOS[o.estado]?.[0] || "Abierta"} · ${fHora(o.fecha)}</small></div></div>
     <div class="dato"><span>Vehículo</span><b>${esc(o.vehiculoTexto || "—")}</b></div>
     ${o.cliente ? fila("Cliente", esc(o.cliente) + (o.telefono ? ` · Tel. ${esc(o.telefono)}` : "")) : ""}
-    ${o.km ? fila("Kilometraje", esc(o.km) + (o.proximoKm ? ` · próximo ${esc(o.proximoKm)} km` : "")) : ""}
+    ${o.km ? fila("Kilometraje", esc(kmTx(o.km)) + " km" + (o.proximoKm ? ` · próximo ${esc(kmTx(o.proximoKm))} km` : "")) : ""}
+    ${esDueno() && o.modificadoPor ? fila("Modificada después de entregar", `${esc(o.modificadoPor)} · ${fHora(o.modificadoEl?.toDate?.() || o.modificadoEl)}`) : ""}
     <div class="seccion" style="margin-top:10px">SERVICIOS</div>
     ${o.servicios.map(x => fila(esc(x.nombre), x.gratis ? "Gratis" : q(Number(x.precio) || 0), x.gratis ? "color:var(--verde)" : "")).join("") || `<small style="color:var(--suave)">Sin servicios</small>`}
     ${o.repuestos.length ? `<div class="seccion" style="margin-top:10px">REPUESTOS</div>${o.repuestos.map(r => fila(`${cant(Number(r.cantidad) || 0)} × ${esc(r.nombre)}`, q((Number(r.cantidad) || 0) * (Number(r.precio) || 0)))).join("")}` : ""}
@@ -832,7 +873,7 @@ async function pdfOrden(o) {
   d.setFontSize(10.5); d.setTextColor(175, 195, 227); d.text(`No. ${o.num} · ${o.fecha ? fCorta(o.fecha) : ""}`, W - M, 72, { align: "right" });
   let y = 136; const bw = (W - 2 * M - 10) / 2;
   [["CLIENTE", o.cliente || "—", o.telefono ? `Tel. ${o.telefono}` : ""], ["VEHÍCULO", [o.vehiculoTexto, o.placa].filter(Boolean).join(" · "),
-    [o.km ? `Kilometraje: ${o.km}` : "", o.proximoKm ? `Próximo servicio: ${o.proximoKm} km` : ""].filter(Boolean).join(" · ")]].forEach(([t, a, b], i) => {
+    [o.km ? `Kilometraje: ${kmTx(o.km)} km` : "", o.proximoKm ? `Próximo servicio: ${kmTx(o.proximoKm)} km` : ""].filter(Boolean).join(" · ")]].forEach(([t, a, b], i) => {
     const bx = M + i * (bw + 10);
     d.setFillColor(...CLARO); d.roundedRect(bx, y, bw, 62, 10, 10, "F");
     d.setFont("helvetica", "bold"); d.setFontSize(7.5); d.setTextColor(...SUAVE); d.text(t, bx + 12, y + 16);
